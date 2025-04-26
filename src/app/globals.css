@@ -3,78 +3,79 @@
 @tailwind utilities;
 
 body {
-  font-family: Arial, Helvetica, sans-serif;
+  font-family: 'Trebuchet MS', 'Lucida Sans Unicode', 'Lucida Grande', 'Lucida Sans', Arial, sans-serif;
+  background: linear-gradient(to bottom, #f0e68c, #d4af37); /* Golden gradient background */
 }
 
 @layer base {
   :root {
-    --background: 207 100% 94%;  /* Light blue */
-    --foreground: 20 14% 16%; /* Dark gray */
-    --card: 0 0% 100%; /* White */
-    --card-foreground: 20 14% 16%; /* Dark gray */
-    --popover: 0 0% 100%; /* White */
-    --popover-foreground: 20 14% 16%; /* Dark gray */
-    --primary: 180 100% 25%; /* Teal */
+    --background: 45 80% 70%; /* Soft gold */
+    --foreground: 25 20% 20%; /* Deep brown */
+    --card: 50 90% 95%; /* Light gold */
+    --card-foreground: 25 20% 20%; /* Deep brown */
+    --popover: 50 90% 95%; /* Light gold */
+    --popover-foreground: 25 20% 20%; /* Deep brown */
+    --primary: 48 70% 50%; /* Muted gold */
     --primary-foreground: 0 0% 100%; /* White */
-    --secondary: 0 0% 94%; /* Light gray */
-    --secondary-foreground: 20 14% 16%; /* Dark gray */
-    --muted: 0 0% 96%; /* Even lighter gray */
-    --muted-foreground: 210 10% 40%; /* Medium gray */
-    --accent: 180 50% 50%; /* Slightly lighter teal */
-    --accent-foreground: 0 0% 100%; /* White */
-    --destructive: 0 84% 60%; /* Red */
+    --secondary: 60 10% 80%; /* Pale gold */
+    --secondary-foreground: 25 20% 20%; /* Deep brown */
+    --muted: 60 5% 90%; /* Very pale gold */
+    --muted-foreground: 25 15% 40%; /* Medium brown */
+    --accent: 52 60% 60%; /* Bright gold */
+    --accent-foreground: 25 20% 20%; /* Deep brown */
+    --destructive: 0 60% 50%; /* Soft red */
     --destructive-foreground: 0 0% 100%; /* White */
-    --border: 240 5% 59%; /* Medium gray */
-    --input: 240 5% 59%; /* Medium gray */
-    --ring: 180 100% 25%; /* Teal */
+    --border: 50 10% 60%; /* Medium gold */
+    --input: 50 10% 60%; /* Medium gold */
+    --ring: 48 70% 50%; /* Muted gold */
     --chart-1: 47 84% 61%;
     --chart-2: 148 77% 56%;
     --chart-3: 264 85% 67%;
     --chart-4: 353 84% 63%;
     --chart-5: 47 84% 61%;
-    --radius: 0.5rem;
-    --sidebar-background: 207 100% 94%; /* Light blue */
-    --sidebar-foreground: 20 14% 16%; /* Dark gray */
-    --sidebar-primary: 180 100% 25%; /* Teal */
+    --radius: 0.75rem;
+    --sidebar-background: 45 80% 70%; /* Soft gold */
+    --sidebar-foreground: 25 20% 20%; /* Deep brown */
+    --sidebar-primary: 48 70% 50%; /* Muted gold */
     --sidebar-primary-foreground: 0 0% 100%; /* White */
-    --sidebar-accent: 0 0% 94%; /* Light gray */
-    --sidebar-accent-foreground: 20 14% 16%; /* Dark gray */
-    --sidebar-border: 240 5% 59%; /* Medium gray */
-    --sidebar-ring: 180 100% 25%; /* Teal */
+    --sidebar-accent: 60 10% 80%; /* Pale gold */
+    --sidebar-accent-foreground: 25 20% 20%; /* Deep brown */
+    --sidebar-border: 50 10% 60%; /* Medium gold */
+    --sidebar-ring: 48 70% 50%; /* Muted gold */
   }
   .dark {
-    --background: 20 14% 16%; /* Dark gray */
-    --foreground: 0 0% 96%; /* Even lighter gray */
-    --card: 20 14% 16%; /* Dark gray */
-    --card-foreground: 0 0% 96%; /* Even lighter gray */
-    --popover: 20 14% 16%; /* Dark gray */
-    --popover-foreground: 0 0% 96%; /* Even lighter gray */
-    --primary: 180 100% 25%; /* Teal */
+    --background: 25 20% 20%; /* Deep brown */
+    --foreground: 50 90% 95%; /* Light gold */
+    --card: 25 20% 20%; /* Deep brown */
+    --card-foreground: 50 90% 95%; /* Light gold */
+    --popover: 25 20% 20%; /* Deep brown */
+    --popover-foreground: 50 90% 95%; /* Light gold */
+    --primary: 48 70% 50%; /* Muted gold */
     --primary-foreground: 0 0% 100%; /* White */
-    --secondary: 20 10% 25%; /* Darker gray */
-    --secondary-foreground: 0 0% 96%; /* Even lighter gray */
-    --muted: 30 10% 20%; /* Darker gray */
-    --muted-foreground: 210 10% 40%; /* Medium gray */
-    --accent: 180 50% 50%; /* Slightly lighter teal */
-    --accent-foreground: 0 0% 100%; /* White */
-    --destructive: 0 63% 31%; /* Dark red */
-    --destructive-foreground: 0 0% 96%; /* Even lighter gray */
-    --border: 20 10% 30%; /* Darker gray */
-    --input: 20 10% 30%; /* Darker gray */
-    --ring: 180 100% 25%; /* Teal */
+    --secondary: 25 15% 30%; /* Dark brown */
+    --secondary-foreground: 50 90% 95%; /* Light gold */
+    --muted: 25 10% 40%; /* Darker brown */
+    --muted-foreground: 50 15% 60%; /* Medium gold */
+    --accent: 52 60% 60%; /* Bright gold */
+    --accent-foreground: 25 20% 20%; /* Deep brown */
+    --destructive: 0 50% 40%; /* Dark red */
+    --destructive-foreground: 0 0% 100%; /* White */
+    --border: 25 10% 50%; /* Darker brown */
+    --input: 25 10% 50%; /* Darker brown */
+    --ring: 48 70% 50%; /* Muted gold */
     --chart-1: 47 84% 61%;
     --chart-2: 148 77% 56%;
     --chart-3: 264 85% 67%;
     --chart-4: 353 84% 63%;
     --chart-5: 47 84% 61%;
-    --sidebar-background: 20 14% 16%; /* Dark gray */
-    --sidebar-foreground: 0 0% 96%; /* Even lighter gray */
-    --sidebar-primary: 180 100% 25%; /* Teal */
+    --sidebar-background: 25 20% 20%; /* Deep brown */
+    --sidebar-foreground: 50 90% 95%; /* Light gold */
+    --sidebar-primary: 48 70% 50%; /* Muted gold */
     --sidebar-primary-foreground: 0 0% 100%; /* White */
-    --sidebar-accent: 20 10% 25%; /* Darker gray */
-    --sidebar-accent-foreground: 0 0% 96%; /* Even lighter gray */
-    --sidebar-border: 20 10% 30%; /* Darker gray */
-    --sidebar-ring: 180 100% 25%; /* Teal */
+    --sidebar-accent: 25 15% 30%; /* Dark brown */
+    --sidebar-accent-foreground: 50 90% 95%; /* Light gold */
+    --sidebar-border: 25 10% 50%; /* Darker brown */
+    --sidebar-ring: 48 70% 50%; /* Muted gold */
   }
 }
 
@@ -87,3 +88,39 @@ body {
   }
 }
 
+/* Add golden shadow to chat bubbles */
+.text-primary-foreground {
+  box-shadow: 0 2px 4px rgba(212, 175, 55, 0.5); /* Soft golden shadow */
+}
+
+.text-secondary-foreground {
+  box-shadow: 0 2px 4px rgba(212, 175, 55, 0.5); /* Soft golden shadow */
+}
+
+/* Adjustments for improved readability and focus */
+h2 {
+  font-weight: bold;
+  margin-bottom: 0.5rem;
+  color: hsl(var(--primary)); /* Golden heading color */
+}
+
+ul {
+  list-style-type: disc;
+  margin-left: 1.5rem;
+  margin-bottom: 0.5rem;
+}
+
+p {
+  margin-bottom: 0.5rem;
+}
+
+/* Style for suggested terms */
+.bg-accent {
+    box-shadow: 0 1px 3px rgba(212, 175, 55, 0.6); /* Strong golden shadow */
+    transition: all 0.3s ease;
+}
+
+.bg-accent:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 4px 6px rgba(212, 175, 55, 0.7); /* Stronger golden shadow on hover */
+}

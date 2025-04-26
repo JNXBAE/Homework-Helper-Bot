@@ -1,16 +1,15 @@
 'use client';
 
-import {useState, useEffect, useRef} from 'react';
-
+import {useState, useEffect, useRef, useCallback} from 'react';
 import {PromptInput} from '@/components/prompt-input';
 import {Avatar, AvatarFallback, AvatarImage} from '@/components/ui/avatar';
 import {ScrollArea} from '@/components/ui/scroll-area';
 import {generateHomeworkText} from '@/ai/flows/generate-homework-text';
-import {
-  suggestSearchTerms
-} from '@/ai/flows/suggest-search-terms';
-import {Badge} from "@/components/ui/badge";
-import {Card, CardContent} from "@/components/ui/card";
+import {suggestSearchTerms} from '@/ai/flows/suggest-search-terms';
+import {Badge} from '@/components/ui/badge';
+import {Card, CardContent} from '@/components/ui/card';
+import {motion} from 'framer-motion';
+import {Lightbulb, Book, Search} from 'lucide-react';
 
 const USER_AVATAR_URL = 'https://picsum.photos/id/237/48/48';
 const BOT_AVATAR_URL = 'https://picsum.photos/id/870/48/48';
@@ -28,7 +27,11 @@ const formatBotMessage = (text: string): React.ReactNode[] => {
     if (section.startsWith('# ')) {
       // Heading
       const headingText = section.substring(2);
-      return <h2 key={`heading-${index}`} className="font-semibold mb-2">{headingText}</h2>;
+      return (
+        <h2 key={`heading-${index}`} className="font-semibold mb-2">
+          {headingText}
+        </h2>
+      );
     } else if (section.startsWith('- ')) {
       // Bullet points
       const listItems = section.split('\n').filter(item => item.startsWith('- '));
@@ -41,9 +44,19 @@ const formatBotMessage = (text: string): React.ReactNode[] => {
       );
     } else {
       // Short sentences or paragraphs
-      return <p key={`paragraph-${index}`} className="mb-2">{section}</p>;
+      return (
+        <p key={`paragraph-${index}`} className="mb-2">
+          {section}
+        </p>
+      );
     }
   });
+};
+
+const fadeInVariants = {
+  initial: {opacity: 0},
+  animate: {opacity: 1, transition: {duration: 0.5}},
+  exit: {opacity: 0, transition: {duration: 0.3}},
 };
 
 export default function Home() {
@@ -104,49 +117,92 @@ export default function Home() {
   };
 
   const handleInputChange = async (text: string) => {
-      setCurrentPrompt(text);
+    setCurrentPrompt(text);
 
-      // Suggest search terms based on the current prompt
-      if (text.trim() !== '') {
-        try {
-          const chatHistory = messages.map(m => m.text);
-          const searchTermSuggestions = await suggestSearchTerms({
-            chatHistory: [...chatHistory, text],
-          });
-          setSuggestedTerms(searchTermSuggestions.suggestedSearchTerms);
-        } catch (error) {
-          console.error('Error generating suggestions:', error);
-          setSuggestedTerms([]); // Clear suggestions in case of error
-        }
-      } else {
-        setSuggestedTerms([]); // Clear suggestions if the input is empty
+    // Suggest search terms based on the current prompt
+    if (text.trim() !== '') {
+      try {
+        const chatHistory = messages.map(m => m.text);
+        const searchTermSuggestions = await suggestSearchTerms({
+          chatHistory: [...chatHistory, text],
+        });
+        setSuggestedTerms(searchTermSuggestions.suggestedSearchTerms);
+      } catch (error) {
+        console.error('Error generating suggestions:', error);
+        setSuggestedTerms([]); // Clear suggestions in case of error
       }
+    } else {
+      setSuggestedTerms([]); // Clear suggestions if the input is empty
+    }
   };
 
-  return (
-    <div className="flex flex-col items-center justify-start min-h-screen py-4 bg-background">
-      <h1 className="text-2xl font-bold mb-4">Homework Helper</h1>
+  const handleSuggestionClick = (term: string) => {
+    handleGenerateText(term);
+  };
 
-      <div className="w-full max-w-3xl flex flex-col space-y-4">
-        <Card className="rounded-xl shadow-md">
-          <CardContent className="p-6">
+  const botAvatar = (
+    <Avatar>
+      <AvatarImage src={BOT_AVATAR_URL} alt="AI Avatar" />
+      <AvatarFallback>
+        <Lightbulb className="h-4 w-4 text-primary-foreground" />
+      </AvatarFallback>
+    </Avatar>
+  );
+
+  const userAvatar = (
+    <Avatar>
+      <AvatarImage src={USER_AVATAR_URL} alt="User Avatar" />
+      <AvatarFallback>
+        <Book className="h-4 w-4 text-primary-foreground" />
+      </AvatarFallback>
+    </Avatar>
+  );
+
+  return (
+    <motion.div
+      className="flex flex-col items-center justify-start min-h-screen py-8 bg-background"
+      variants={fadeInVariants}
+      initial="initial"
+      animate="animate"
+      exit="exit"
+    >
+      <h1 className="text-3xl font-bold mb-8 text-foreground">
+        Homework Helper <Search className="inline-block h-6 w-6" />
+      </h1>
+
+      <div className="w-full max-w-3xl flex flex-col space-y-6">
+        {suggestedTerms.length > 0 && (
+          <div className="flex flex-wrap justify-start gap-2 mb-4">
+            {suggestedTerms.map((term, index) => (
+              <Badge
+                key={index}
+                className="bg-accent text-accent-foreground rounded-full px-4 py-2 text-sm font-semibold cursor-pointer hover:opacity-90 transition-opacity"
+                onClick={() => handleSuggestionClick(term)}
+              >
+                {term}
+              </Badge>
+            ))}
+          </div>
+        )}
+
+        <Card className="rounded-2xl shadow-lg">
+          <CardContent className="p-8">
             <ScrollArea className="h-[500px] w-full rounded-md">
-              <div className="flex flex-col space-y-3">
+              <div className="flex flex-col space-y-5">
                 {messages.map(message => (
-                  <div
+                  <motion.div
                     key={message.id}
-                    className={`flex items-start space-x-3 ${
+                    className={`flex items-start space-x-4 ${
                       message.sender === 'user' ? 'justify-end' : 'justify-start'
                     }`}
+                    variants={fadeInVariants}
+                    initial="initial"
+                    animate="animate"
+                    exit="exit"
                   >
-                    {message.sender === 'bot' && (
-                      <Avatar>
-                        <AvatarImage src={BOT_AVATAR_URL} alt="AI Avatar" />
-                        <AvatarFallback>AI</AvatarFallback>
-                      </Avatar>
-                    )}
+                    {message.sender === 'bot' && botAvatar}
                     <div
-                      className={`rounded-lg p-3 text-sm break-words shadow-sm ${
+                      className={`rounded-xl p-4 text-sm break-words shadow-md ${
                         message.sender === 'user'
                           ? 'bg-primary text-primary-foreground'
                           : 'bg-secondary text-secondary-foreground'
@@ -155,26 +211,16 @@ export default function Home() {
                       {message.sender === 'user' ? (
                         message.text
                       ) : (
-                        <div>
-                          {formatBotMessage(message.text)}
-                        </div>
+                        <div>{formatBotMessage(message.text)}</div>
                       )}
                     </div>
-                    {message.sender === 'user' && (
-                      <Avatar>
-                        <AvatarImage src={USER_AVATAR_URL} alt="User Avatar" />
-                        <AvatarFallback>US</AvatarFallback>
-                      </Avatar>
-                    )}
-                  </div>
+                    {message.sender === 'user' && userAvatar}
+                  </motion.div>
                 ))}
                 {isLoading && (
-                  <div className="flex items-center space-x-3 justify-start">
-                    <Avatar>
-                      <AvatarImage src={BOT_AVATAR_URL} alt="AI Avatar" />
-                      <AvatarFallback>AI</AvatarFallback>
-                    </Avatar>
-                    <div className="rounded-lg p-3 text-sm bg-secondary text-secondary-foreground shadow-sm">
+                  <div className="flex items-center space-x-4 justify-start">
+                    {botAvatar}
+                    <div className="rounded-xl p-4 text-sm bg-secondary text-secondary-foreground shadow-md">
                       Generating...
                     </div>
                   </div>
@@ -184,18 +230,11 @@ export default function Home() {
           </CardContent>
         </Card>
 
-        <PromptInput onGenerateText={handleGenerateText} onInputChange={handleInputChange} />
-
-        {suggestedTerms.length > 0 && (
-          <div className="flex flex-wrap justify-center gap-2 mt-4">
-            {suggestedTerms.map((term, index) => (
-              <Badge key={index} className="bg-accent text-accent-foreground rounded-full px-3 py-1 text-sm font-semibold">
-                {term}
-              </Badge>
-            ))}
-          </div>
-        )}
+        <PromptInput
+          onGenerateText={handleGenerateText}
+          onInputChange={handleInputChange}
+        />
       </div>
-    </div>
+    </motion.div>
   );
 }
