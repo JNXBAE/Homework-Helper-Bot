@@ -68,13 +68,14 @@ async function withRetry<T>(
   } catch (error: any) {
     // Check specifically for GoogleGenerativeAI's Too Many Requests error
     if (retries > 0 && error?.message?.includes('Too Many Requests')) {
-      console.warn(`Rate limit exceeded. Retrying in ${delay}ms...`);
+      console.warn(`Rate limit exceeded. Retrying in ${delay}ms... Attempts left: ${retries}`);
       await new Promise(resolve => setTimeout(resolve, delay));
       return withRetry(fn, retries - 1, delay * 2); // Exponential backoff
     }
     throw error;
   }
 }
+
 
 const suggestSearchTermsFlow = ai.defineFlow<
   typeof SuggestSearchTermsInputSchema,
@@ -86,13 +87,14 @@ const suggestSearchTermsFlow = ai.defineFlow<
     outputSchema: SuggestSearchTermsOutputSchema,
   },
   async input => {
-    // Wrap the prompt call with the retry mechanism
     try {
+      // Wrap the prompt call with the retry mechanism
       const {output} = await withRetry(() => prompt(input));
       return output!;
     } catch (error) {
       console.error('Error generating suggested search terms after multiple retries:', error);
-      throw error;
+      // Return an empty array of suggestions in case of a persistent error
+      return { suggestedSearchTerms: [] };
     }
   }
 );
