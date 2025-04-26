@@ -73,7 +73,6 @@ async function withRetry<T>(
     }
     throw error;
   }
-  throw error;
 }
 
 const suggestSearchTermsFlow = ai.defineFlow<
