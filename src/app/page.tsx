@@ -6,6 +6,10 @@ import {TextDisplay} from '@/components/text-display';
 import {PromptInput} from '@/components/prompt-input';
 import {Avatar, AvatarFallback, AvatarImage} from '@/components/ui/avatar';
 import {ScrollArea} from '@/components/ui/scroll-area';
+import {generateHomeworkText} from '@/ai/flows/generate-homework-text';
+import {
+  suggestSearchTerms
+} from '@/ai/flows/suggest-search-terms';
 
 const USER_AVATAR_URL = 'https://picsum.photos/id/237/48/48';
 const BOT_AVATAR_URL = 'https://picsum.photos/id/870/48/48';
@@ -20,6 +24,7 @@ export default function Home() {
   const [messages, setMessages] = useState<Message[]>([]);
   const [isLoading, setIsLoading] = useState(false);
   const scrollAreaRef = useRef<React.ElementRef<typeof ScrollArea>>(null);
+  const [suggestedTerms, setSuggestedTerms] = useState<string[]>([]);
 
   useEffect(() => {
     scrollToBottom();
@@ -40,16 +45,22 @@ export default function Home() {
 
     setIsLoading(true);
     try {
-      // Simulate AI response delay
-      await new Promise(resolve => setTimeout(resolve, 500));
+      const response = await generateHomeworkText({prompt: text});
 
       const botMessage: Message = {
         id: `bot-${Date.now()}`,
-        text: `This is a dummy response for: ${text}`,
+        text: response.generatedText,
         sender: 'bot',
       };
 
       setMessages(prevMessages => [...prevMessages, botMessage]);
+
+      // After generating text, suggest search terms
+      const chatHistory = messages.map(m => m.text);
+      const searchTermSuggestions = await suggestSearchTerms({
+        chatHistory: [...chatHistory, text],
+      });
+      setSuggestedTerms(searchTermSuggestions.suggestedSearchTerms);
     } catch (error) {
       console.error('Error generating text:', error);
       setMessages(prevMessages => [
