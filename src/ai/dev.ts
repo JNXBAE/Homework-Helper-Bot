@@ -1,1 +1,2 @@
-// Flows will be imported for their side effects in this file.
+import '@/ai/flows/suggest-search-terms.ts';
+import '@/ai/flows/generate-homework-text.ts';
