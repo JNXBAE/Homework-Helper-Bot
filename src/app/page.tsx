@@ -18,6 +18,7 @@ interface Message {
   id: string;
   text: string;
   sender: 'user' | 'bot';
+  error?: boolean; // Add an error property to the Message interface
 }
 
 // Function to format the bot's message with improved readability
@@ -101,14 +102,15 @@ export default function Home() {
         chatHistory: [...chatHistory, text],
       });
       setSuggestedTerms(searchTermSuggestions.suggestedSearchTerms);
-    } catch (error) {
+    } catch (error: any) {
       console.error('Error generating text:', error);
       setMessages(prevMessages => [
         ...prevMessages,
         {
           id: `error-${Date.now()}`,
-          text: 'An error occurred while generating the text.',
+          text: error.message || 'An error occurred while generating the text.', // Display the actual error message
           sender: 'bot',
+          error: true, // Flag the message as an error
         },
       ]);
     } finally {
@@ -127,9 +129,18 @@ export default function Home() {
           chatHistory: [...chatHistory, text],
         });
         setSuggestedTerms(searchTermSuggestions.suggestedSearchTerms);
-      } catch (error) {
+      } catch (error: any) {
         console.error('Error generating suggestions:', error);
         setSuggestedTerms([]); // Clear suggestions in case of error
+        setMessages(prevMessages => [  // Display the error message in the chat UI
+          ...prevMessages,
+          {
+            id: `error-${Date.now()}`,
+            text: error.message || 'An error occurred while generating suggestions.',
+            sender: 'bot',
+            error: true,
+          },
+        ]);
       }
     } else {
       setSuggestedTerms([]); // Clear suggestions if the input is empty
@@ -205,7 +216,9 @@ export default function Home() {
                       className={`rounded-xl p-4 text-sm break-words shadow-md ${
                         message.sender === 'user'
                           ? 'bg-primary text-primary-foreground'
-                          : 'bg-secondary text-secondary-foreground'
+                          : message.error // Apply destructive style if it's an error message
+                            ? 'bg-destructive text-destructive-foreground'
+                            : 'bg-secondary text-secondary-foreground'
                       }`}
                     >
                       {message.sender === 'user' ? (

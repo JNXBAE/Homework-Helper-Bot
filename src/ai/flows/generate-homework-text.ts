@@ -42,7 +42,7 @@ const prompt = ai.definePrompt({
 Prompt: {{{prompt}}}`,    
 });
 
-// Retry mechanism with exponential backoff
+// Retry mechanism with exponential backoff and specific error checking
 async function withRetry<T>(
   fn: () => Promise<T>,
   retries = 3,
@@ -51,15 +51,21 @@ async function withRetry<T>(
   try {
     return await fn();
   } catch (error: any) {
-    if (retries > 0 && error?.message?.includes('Too Many Requests')) {
-      console.warn(`Rate limit exceeded. Retrying in ${delay}ms...`);
+    // Check specifically for GoogleGenerativeAI's Too Many Requests error
+    if (
+      retries > 0 &&
+      error?.message?.includes('Too Many Requests') &&
+      error?.message?.includes('GoogleGenerativeAI')
+    ) {
+      console.warn(
+        `Rate limit exceeded. Retrying in ${delay}ms... Attempts left: ${retries}`
+      );
       await new Promise(resolve => setTimeout(resolve, delay));
       return withRetry(fn, retries - 1, delay * 2); // Exponential backoff
     }
     throw error;
   }
 }
-
 
 const generateHomeworkTextFlow = ai.defineFlow<
   typeof GenerateHomeworkTextInputSchema,
@@ -70,12 +76,13 @@ const generateHomeworkTextFlow = ai.defineFlow<
     outputSchema: GenerateHomeworkTextOutputSchema,
   },
   async input => {
-    // Wrap the prompt call with the retry mechanism
     try {
+      // Wrap the prompt call with the retry mechanism
       const {output} = await withRetry(() => prompt(input));
       return output!;
     } catch (error) {
       console.error('Error generating homework text after multiple retries:', error);
+      // Re-throw the error to be caught by the UI
       throw error;
     }
   }

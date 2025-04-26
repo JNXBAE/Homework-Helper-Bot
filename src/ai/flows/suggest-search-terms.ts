@@ -57,7 +57,7 @@ const prompt = ai.definePrompt({
   Suggested Search Terms:`,
 });
 
-// Retry mechanism with exponential backoff
+// Retry mechanism with exponential backoff and specific error checking
 async function withRetry<T>(
   fn: () => Promise<T>,
   retries = 3,
@@ -67,15 +67,20 @@ async function withRetry<T>(
     return await fn();
   } catch (error: any) {
     // Check specifically for GoogleGenerativeAI's Too Many Requests error
-    if (retries > 0 && error?.message?.includes('Too Many Requests')) {
-      console.warn(`Rate limit exceeded. Retrying in ${delay}ms... Attempts left: ${retries}`);
+    if (
+      retries > 0 &&
+      error?.message?.includes('Too Many Requests') &&
+      error?.message?.includes('GoogleGenerativeAI')
+    ) {
+      console.warn(
+        `Rate limit exceeded. Retrying in ${delay}ms... Attempts left: ${retries}`
+      );
       await new Promise(resolve => setTimeout(resolve, delay));
       return withRetry(fn, retries - 1, delay * 2); // Exponential backoff
     }
     throw error;
   }
 }
-
 
 const suggestSearchTermsFlow = ai.defineFlow<
   typeof SuggestSearchTermsInputSchema,
