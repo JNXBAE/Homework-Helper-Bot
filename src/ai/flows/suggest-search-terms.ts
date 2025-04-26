@@ -66,7 +66,8 @@ async function withRetry<T>(
   try {
     return await fn();
   } catch (error: any) {
-    if (retries > 0 && error?.message?.includes('Too Many Requests')) {
+    // Check specifically for GoogleGenerativeAI's Too Many Requests error
+    if (retries > 0 && error?.message?.includes('Too Many Requests') && error?.message?.includes('GoogleGenerativeAI')) {
       console.warn(`Rate limit exceeded. Retrying in ${delay}ms...`);
       await new Promise(resolve => setTimeout(resolve, delay));
       return withRetry(fn, retries - 1, delay * 2); // Exponential backoff
