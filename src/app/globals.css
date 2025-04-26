@@ -8,73 +8,73 @@ body {
 
 @layer base {
   :root {
-    --background: 38 10% 10%; /* Dark gold */
-    --foreground: 48 20% 95%; /* Off-white gold */
-    --card: 40 12% 15%; /* Darker gold */
-    --card-foreground: 48 20% 95%;
-    --popover: 40 12% 15%;
-    --popover-foreground: 48 20% 95%;
-    --primary: 50 80% 50%; /* Bright gold */
-    --primary-foreground: 222.2 47.4% 11.2%;
-    --secondary: 42 15% 25%; /* Muted gold */
-    --secondary-foreground: 48 20% 95%;
-    --muted: 42 15% 25%;
-    --muted-foreground: 45 10% 55%; /* Light muted gold */
-    --accent: 60 90% 65%; /* Lighter gold */
-    --accent-foreground: 222.2 47.4% 11.2%;
-    --destructive: 0 62.8% 30.6%;
-    --destructive-foreground: 210 40% 98%;
-    --border: 42 15% 35%; /* Gold border */
-    --input: 42 15% 35%;
-    --ring: 50 80% 50%;
-    --chart-1: 50 70% 50%;
-    --chart-2: 40 60% 45%;
-    --chart-3: 60 80% 55%;
-    --chart-4: 30 65% 60%;
-    --chart-5: 70 75% 55%;
-    --radius: 0.75rem;
-    --sidebar-background: 38 10% 10%;
-    --sidebar-foreground: 48 20% 95%;
-    --sidebar-primary: 50 80% 50%;
-    --sidebar-primary-foreground: 222.2 47.4% 11.2%;
-    --sidebar-accent: 42 15% 25%;
-    --sidebar-accent-foreground: 48 20% 95%;
-    --sidebar-border: 42 15% 35%;
-    --sidebar-ring: 50 80% 50%;
+    --background: 207 100% 94%;  /* Light blue */
+    --foreground: 20 14% 16%; /* Dark gray */
+    --card: 0 0% 100%; /* White */
+    --card-foreground: 20 14% 16%; /* Dark gray */
+    --popover: 0 0% 100%; /* White */
+    --popover-foreground: 20 14% 16%; /* Dark gray */
+    --primary: 180 100% 25%; /* Teal */
+    --primary-foreground: 0 0% 100%; /* White */
+    --secondary: 0 0% 94%; /* Light gray */
+    --secondary-foreground: 20 14% 16%; /* Dark gray */
+    --muted: 0 0% 96%; /* Even lighter gray */
+    --muted-foreground: 210 10% 40%; /* Medium gray */
+    --accent: 180 50% 50%; /* Slightly lighter teal */
+    --accent-foreground: 0 0% 100%; /* White */
+    --destructive: 0 84% 60%; /* Red */
+    --destructive-foreground: 0 0% 100%; /* White */
+    --border: 240 5% 59%; /* Medium gray */
+    --input: 240 5% 59%; /* Medium gray */
+    --ring: 180 100% 25%; /* Teal */
+    --chart-1: 47 84% 61%;
+    --chart-2: 148 77% 56%;
+    --chart-3: 264 85% 67%;
+    --chart-4: 353 84% 63%;
+    --chart-5: 47 84% 61%;
+    --radius: 0.5rem;
+    --sidebar-background: 207 100% 94%; /* Light blue */
+    --sidebar-foreground: 20 14% 16%; /* Dark gray */
+    --sidebar-primary: 180 100% 25%; /* Teal */
+    --sidebar-primary-foreground: 0 0% 100%; /* White */
+    --sidebar-accent: 0 0% 94%; /* Light gray */
+    --sidebar-accent-foreground: 20 14% 16%; /* Dark gray */
+    --sidebar-border: 240 5% 59%; /* Medium gray */
+    --sidebar-ring: 180 100% 25%; /* Teal */
   }
   .dark {
-    --background: 38 10% 10%; /* Dark gold */
-    --foreground: 48 20% 95%; /* Off-white gold */
-    --card: 40 12% 15%; /* Darker gold */
-    --card-foreground: 48 20% 95%;
-    --popover: 40 12% 15%;
-    --popover-foreground: 48 20% 95%;
-    --primary: 50 80% 50%; /* Bright gold */
-    --primary-foreground: 222.2 47.4% 11.2%;
-    --secondary: 42 15% 25%; /* Muted gold */
-    --secondary-foreground: 48 20% 95%;
-    --muted: 42 15% 25%;
-    --muted-foreground: 45 10% 55%; /* Light muted gold */
-    --accent: 60 90% 65%; /* Lighter gold */
-    --accent-foreground: 222.2 47.4% 11.2%;
-    --destructive: 0 62.8% 30.6%;
-    --destructive-foreground: 210 40% 98%;
-    --border: 42 15% 35%; /* Gold border */
-    --input: 42 15% 35%;
-    --ring: 50 80% 50%;
-    --chart-1: 50 70% 50%;
-    --chart-2: 40 60% 45%;
-    --chart-3: 60 80% 55%;
-    --chart-4: 30 65% 60%;
-    --chart-5: 70 75% 55%;
-    --sidebar-background: 38 10% 10%;
-    --sidebar-foreground: 48 20% 95%;
-    --sidebar-primary: 50 80% 50%;
-    --sidebar-primary-foreground: 222.2 47.4% 11.2%;
-    --sidebar-accent: 42 15% 25%;
-    --sidebar-accent-foreground: 48 20% 95%;
-    --sidebar-border: 42 15% 35%;
-    --sidebar-ring: 50 80% 50%;
+    --background: 20 14% 16%; /* Dark gray */
+    --foreground: 0 0% 96%; /* Even lighter gray */
+    --card: 20 14% 16%; /* Dark gray */
+    --card-foreground: 0 0% 96%; /* Even lighter gray */
+    --popover: 20 14% 16%; /* Dark gray */
+    --popover-foreground: 0 0% 96%; /* Even lighter gray */
+    --primary: 180 100% 25%; /* Teal */
+    --primary-foreground: 0 0% 100%; /* White */
+    --secondary: 20 10% 25%; /* Darker gray */
+    --secondary-foreground: 0 0% 96%; /* Even lighter gray */
+    --muted: 30 10% 20%; /* Darker gray */
+    --muted-foreground: 210 10% 40%; /* Medium gray */
+    --accent: 180 50% 50%; /* Slightly lighter teal */
+    --accent-foreground: 0 0% 100%; /* White */
+    --destructive: 0 63% 31%; /* Dark red */
+    --destructive-foreground: 0 0% 96%; /* Even lighter gray */
+    --border: 20 10% 30%; /* Darker gray */
+    --input: 20 10% 30%; /* Darker gray */
+    --ring: 180 100% 25%; /* Teal */
+    --chart-1: 47 84% 61%;
+    --chart-2: 148 77% 56%;
+    --chart-3: 264 85% 67%;
+    --chart-4: 353 84% 63%;
+    --chart-5: 47 84% 61%;
+    --sidebar-background: 20 14% 16%; /* Dark gray */
+    --sidebar-foreground: 0 0% 96%; /* Even lighter gray */
+    --sidebar-primary: 180 100% 25%; /* Teal */
+    --sidebar-primary-foreground: 0 0% 100%; /* White */
+    --sidebar-accent: 20 10% 25%; /* Darker gray */
+    --sidebar-accent-foreground: 0 0% 96%; /* Even lighter gray */
+    --sidebar-border: 20 10% 30%; /* Darker gray */
+    --sidebar-ring: 180 100% 25%; /* Teal */
   }
 }
 
@@ -86,3 +86,4 @@ body {
     @apply bg-background text-foreground;
   }
 }
+

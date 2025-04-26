@@ -21,6 +21,31 @@ interface Message {
   sender: 'user' | 'bot';
 }
 
+// Function to format the bot's message with improved readability
+const formatBotMessage = (text: string): React.ReactNode[] => {
+  const sections = text.split('\n\n');
+  return sections.map((section, index) => {
+    if (section.startsWith('# ')) {
+      // Heading
+      const headingText = section.substring(2);
+      return <h2 key={`heading-${index}`} className="font-semibold mb-2">{headingText}</h2>;
+    } else if (section.startsWith('- ')) {
+      // Bullet points
+      const listItems = section.split('\n').filter(item => item.startsWith('- '));
+      return (
+        <ul key={`list-${index}`} className="list-disc list-inside mb-2">
+          {listItems.map((item, itemIndex) => (
+            <li key={`list-item-${itemIndex}`}>{item.substring(2)}</li>
+          ))}
+        </ul>
+      );
+    } else {
+      // Short sentences or paragraphs
+      return <p key={`paragraph-${index}`} className="mb-2">{section}</p>;
+    }
+  });
+};
+
 export default function Home() {
   const [messages, setMessages] = useState<Message[]>([]);
   const [isLoading, setIsLoading] = useState(false);
@@ -127,7 +152,13 @@ export default function Home() {
                           : 'bg-secondary text-secondary-foreground'
                       }`}
                     >
-                      {message.text}
+                      {message.sender === 'user' ? (
+                        message.text
+                      ) : (
+                        <div>
+                          {formatBotMessage(message.text)}
+                        </div>
+                      )}
                     </div>
                     {message.sender === 'user' && (
                       <Avatar>
