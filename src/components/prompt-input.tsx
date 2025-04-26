@@ -7,23 +7,28 @@ import {Card, CardContent} from "@/components/ui/card";
 
 type PromptInputProps = {
   onGenerateText: (text: string) => void;
+  onInputChange: (text: string) => void;
 };
 
 export const PromptInput: React.FC<PromptInputProps> = ({
   onGenerateText,
+  onInputChange,
 }) => {
   const [prompt, setPrompt] = useState<string>('');
 
   const handleInputChange = (
     event: React.ChangeEvent<HTMLTextAreaElement>
   ) => {
-    setPrompt(event.target.value);
+    const text = event.target.value;
+    setPrompt(text);
+    onInputChange(text); // Call the onInputChange prop
   };
 
   const handleGenerate = () => {
     if (prompt.trim() !== '') {
       onGenerateText(prompt);
       setPrompt('');
+      onInputChange(''); // Clear suggestions after sending
     }
   };
 

@@ -26,6 +26,7 @@ export default function Home() {
   const [isLoading, setIsLoading] = useState(false);
   const scrollAreaRef = useRef<React.ElementRef<typeof ScrollArea>>(null);
   const [suggestedTerms, setSuggestedTerms] = useState<string[]>([]);
+  const [currentPrompt, setCurrentPrompt] = useState<string>('');
 
   useEffect(() => {
     scrollToBottom();
@@ -75,6 +76,26 @@ export default function Home() {
     } finally {
       setIsLoading(false);
     }
+  };
+
+  const handleInputChange = async (text: string) => {
+      setCurrentPrompt(text);
+
+      // Suggest search terms based on the current prompt
+      if (text.trim() !== '') {
+        try {
+          const chatHistory = messages.map(m => m.text);
+          const searchTermSuggestions = await suggestSearchTerms({
+            chatHistory: [...chatHistory, text],
+          });
+          setSuggestedTerms(searchTermSuggestions.suggestedSearchTerms);
+        } catch (error) {
+          console.error('Error generating suggestions:', error);
+          setSuggestedTerms([]); // Clear suggestions in case of error
+        }
+      } else {
+        setSuggestedTerms([]); // Clear suggestions if the input is empty
+      }
   };
 
   return (
@@ -132,7 +153,7 @@ export default function Home() {
           </CardContent>
         </Card>
 
-        <PromptInput onGenerateText={handleGenerateText} />
+        <PromptInput onGenerateText={handleGenerateText} onInputChange={handleInputChange} />
 
         {suggestedTerms.length > 0 && (
           <div className="flex flex-wrap justify-center gap-2 mt-4">
