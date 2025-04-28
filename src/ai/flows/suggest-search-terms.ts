@@ -25,7 +25,7 @@ const SuggestSearchTermsOutputSchema = z.object({
 });
 export type SuggestSearchTermsOutput = z.infer<typeof SuggestSearchTermsOutputSchema>;
 
-export async function suggestSearchTerms(input: SuggestSearchTermsInput): Promise<SuggestSearchTermsOutput> {
+export async function suggestSearchTerms(input: SuggestSearchTermsInput): Promise<SuggestSearchTermsOutput | null> {
   return suggestSearchTermsFlow(input);
 }
 
@@ -62,23 +62,25 @@ async function withRetry<T>(
   fn: () => Promise<T>,
   retries = 3,
   delay = 1000
-): Promise<T> {
+): Promise<T | null> {
   try {
     return await fn();
   } catch (error: any) {
-    // Check specifically for GoogleGenerativeAI's Too Many Requests error
+    // Check specifically for GoogleGenerativeAI's Too Many Requests error or network errors
     if (
       retries > 0 &&
-      error?.message?.includes('Too Many Requests') &&
-      error?.message?.includes('GoogleGenerativeAI')
+      (error?.message?.includes('Too Many Requests') &&
+        error?.message?.includes('GoogleGenerativeAI')) ||
+      error?.message?.includes('Failed to fetch')
     ) {
       console.warn(
-        `Rate limit exceeded. Retrying in ${delay}ms... Attempts left: ${retries}`
+        `Rate limit exceeded or network error. Retrying in ${delay}ms... Attempts left: ${retries}`
       );
       await new Promise(resolve => setTimeout(resolve, delay));
       return withRetry(fn, retries - 1, delay * 2); // Exponential backoff
     }
-    throw error;
+    console.error('Error during retry:', error);
+    return null; // Return null on final retry failure
   }
 }
 
@@ -95,7 +97,7 @@ const suggestSearchTermsFlow = ai.defineFlow<
     try {
       // Wrap the prompt call with the retry mechanism
       const {output} = await withRetry(() => prompt(input));
-      return output!;
+      return output ? output : { suggestedSearchTerms: [] };
     } catch (error) {
       console.error('Error generating suggested search terms after multiple retries:', error);
       // Return an empty array of suggestions in case of a persistent error

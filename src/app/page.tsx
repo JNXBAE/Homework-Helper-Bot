@@ -88,20 +88,45 @@ export default function Home() {
     try {
       const response = await generateHomeworkText({prompt: text});
 
-      const botMessage: Message = {
-        id: `bot-${Date.now()}`,
-        text: response.generatedText,
-        sender: 'bot',
-      };
+      if (response) {
+        const botMessage: Message = {
+          id: `bot-${Date.now()}`,
+          text: response.generatedText,
+          sender: 'bot',
+        };
+        setMessages(prevMessages => [...prevMessages, botMessage]);
 
-      setMessages(prevMessages => [...prevMessages, botMessage]);
+        // After generating text, suggest search terms
+        const chatHistory = messages.map(m => m.text);
+        const searchTermSuggestions = await suggestSearchTerms({
+          chatHistory: [...chatHistory, text],
+        });
 
-      // After generating text, suggest search terms
-      const chatHistory = messages.map(m => m.text);
-      const searchTermSuggestions = await suggestSearchTerms({
-        chatHistory: [...chatHistory, text],
-      });
-      setSuggestedTerms(searchTermSuggestions.suggestedSearchTerms);
+        if (searchTermSuggestions) {
+          setSuggestedTerms(searchTermSuggestions.suggestedSearchTerms);
+        } else {
+          setMessages(prevMessages => [
+            ...prevMessages,
+            {
+              id: `error-${Date.now()}`,
+              text: 'Failed to generate search term suggestions.',
+              sender: 'bot',
+              error: true,
+            },
+          ]);
+          setSuggestedTerms([]);
+        }
+      } else {
+        setMessages(prevMessages => [
+          ...prevMessages,
+          {
+            id: `error-${Date.now()}`,
+            text: 'Failed to generate homework text. Please try again.',
+            sender: 'bot',
+            error: true,
+          },
+        ]);
+      }
     } catch (error: any) {
       console.error('Error generating text:', error);
       setMessages(prevMessages => [
@@ -128,7 +153,21 @@ export default function Home() {
         const searchTermSuggestions = await suggestSearchTerms({
           chatHistory: [...chatHistory, text],
         });
-        setSuggestedTerms(searchTermSuggestions.suggestedSearchTerms);
+
+        if (searchTermSuggestions) {
+          setSuggestedTerms(searchTermSuggestions.suggestedSearchTerms);
+        } else {
+          setSuggestedTerms([]); // Clear suggestions in case of error
+          setMessages(prevMessages => [  // Display the error message in the chat UI
+            ...prevMessages,
+            {
+              id: `error-${Date.now()}`,
+              text: 'Failed to generate search term suggestions.',
+              sender: 'bot',
+              error: true,
+            },
+          ]);
+        }
       } catch (error: any) {
         console.error('Error generating suggestions:', error);
         setSuggestedTerms([]); // Clear suggestions in case of error
