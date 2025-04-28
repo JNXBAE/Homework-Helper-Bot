@@ -11,7 +11,7 @@ import {Card, CardContent} from '@/components/ui/card';
 import {motion} from 'framer-motion';
 import {Lightbulb, Book, Search} from 'lucide-react';
 
-const USER_AVATAR_URL = 'https://picsum.photos/id/237/48/48';
+const USER_AVATAR_URL = 'https://utfs.io/f/93902b31-9b4f-4e9d-9c58-c1576a0d4701-1wnrvq.png';
 const BOT_AVATAR_URL = 'https://picsum.photos/id/870/48/48';
 
 interface Message {
@@ -290,3 +290,4 @@ export default function Home() {
     </motion.div>
   );
 }
+
