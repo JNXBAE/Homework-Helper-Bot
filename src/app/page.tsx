@@ -11,7 +11,8 @@ import {Card, CardContent} from '@/components/ui/card';
 import {motion} from 'framer-motion';
 import {Lightbulb, Book, Search} from 'lucide-react';
 
-const USER_AVATAR_URL = 'https://utfs.io/f/93902b31-9b4f-4e9d-9c58-c1576a0d4701-1wnrvq.png';
+const USER_AVATAR_URL =
+  'https://firebasestorage.googleapis.com/v0/b/nextn-e8113.appspot.com/o/user-avatar.png?alt=media&token=7b46a710-b21f-4e74-8f59-98e52973c225';
 const BOT_AVATAR_URL = 'https://picsum.photos/id/870/48/48';
 
 interface Message {
