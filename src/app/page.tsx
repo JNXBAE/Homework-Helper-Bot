@@ -265,7 +265,7 @@ export default function Home() {
         />
       </div>
        <footer className="text-center text-muted-foreground text-xs mt-6 pb-4 flex items-center gap-1.5">
-         <Book className="h-3 w-3" /> AI Homework Helper - Powered by Genkit
+         <Book className="h-3 w-3" /> Homework Helper Bot - Powered by Genkit
        </footer>
     </div>
   );
