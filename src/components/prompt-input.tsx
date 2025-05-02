@@ -1,36 +1,26 @@
 'use client';
 
-import {useState, useEffect} from 'react'; // Import useEffect
+import {useState, useEffect} from 'react';
 import {Button} from '@/components/ui/button';
 import {Textarea} from '@/components/ui/textarea';
 import {Card, CardContent} from '@/components/ui/card';
-import {motion} from 'framer-motion';
-import {Send} from 'lucide-react';
+import {Send, Loader2} from 'lucide-react'; // Import Loader2 for loading state
 
 type PromptInputProps = {
-  currentValue: string; // New prop for controlled input
+  currentValue: string;
   onGenerateText: (text: string) => void;
   onInputChange: (text: string) => void;
-  isLoading: boolean; // New prop for loading state
-};
-
-const fadeInVariants = {
-  initial: {opacity: 0},
-  animate: {opacity: 1, transition: {duration: 0.5}},
-  exit: {opacity: 0, transition: {duration: 0.3}},
+  isLoading: boolean;
 };
 
 export const PromptInput: React.FC<PromptInputProps> = ({
   currentValue,
   onGenerateText,
   onInputChange,
-  isLoading, // Destructure isLoading
+  isLoading,
 }) => {
-  // Local state is still needed for immediate input feedback if desired,
-  // but we synchronize it with the currentValue prop.
   const [localPrompt, setLocalPrompt] = useState<string>(currentValue);
 
-  // Sync local state when the external currentValue changes
   useEffect(() => {
     setLocalPrompt(currentValue);
   }, [currentValue]);
@@ -39,55 +29,56 @@ export const PromptInput: React.FC<PromptInputProps> = ({
     event: React.ChangeEvent<HTMLTextAreaElement>
   ) => {
     const text = event.target.value;
-    setLocalPrompt(text); // Update local state immediately
-    onInputChange(text); // Notify parent component
+    setLocalPrompt(text);
+    onInputChange(text);
   };
 
   const handleGenerate = () => {
-    if (localPrompt.trim() !== '' && !isLoading) { // Check isLoading
+    if (localPrompt.trim() !== '' && !isLoading) {
       onGenerateText(localPrompt);
-      // Clearing the input is now handled by the parent setting `currentValue` to ''
-      // setLocalPrompt(''); // Don't clear local state directly
-      // onInputChange(''); // Don't call this here, parent controls clearing
     }
   };
 
   return (
-    <motion.div
-      className="w-full"
-      variants={fadeInVariants}
-      initial="initial"
-      animate="animate"
-      exit="exit"
-    >
-      <Card className="w-full rounded-2xl shadow-lg">
-        <CardContent className="p-6">
-          <div className="flex flex-col items-center justify-center w-full">
+    <div className="w-full">
+      <Card className="w-full rounded-xl shadow-lg bg-card">
+        <CardContent className="p-4"> {/* Reduced padding */}
+          <div className="flex items-end space-x-2 w-full"> {/* Align items to end for button */}
             <Textarea
-              placeholder="Enter your message here..."
-              className="w-full mb-4 rounded-md shadow-sm text-lg"
-              style={{minHeight: '120px'}}
-              value={localPrompt} // Use localPrompt for the value
+              placeholder="Ask your question..."
+              className="flex-grow resize-none rounded-lg shadow-inner text-sm bg-input border-border focus:border-primary focus:ring-1 focus:ring-primary" // Adjusted styling
+              rows={1} // Start with 1 row, auto-expand
+              style={{minHeight: '40px', maxHeight: '150px'}} // Control min/max height
+              value={localPrompt}
               onChange={handleInputChange}
               onKeyDown={event => {
-                if (event.key === 'Enter' && !event.shiftKey && !isLoading) { // Check isLoading
+                if (event.key === 'Enter' && !event.shiftKey && !isLoading) {
                   event.preventDefault();
                   handleGenerate();
                 }
+                 // Auto-resize textarea based on content
+                 const target = event.target as HTMLTextAreaElement;
+                 target.style.height = 'auto'; // Reset height
+                 target.style.height = `${target.scrollHeight}px`; // Set to scroll height
               }}
-              disabled={isLoading} // Disable textarea when loading
+              disabled={isLoading}
             />
             <Button
               onClick={handleGenerate}
-              className="bg-primary text-primary-foreground hover:bg-primary/80 rounded-full px-8 py-3 font-semibold text-lg"
-              disabled={isLoading || localPrompt.trim() === ''} // Disable button when loading or input is empty
+              className="bg-primary text-primary-foreground hover:bg-primary/90 rounded-lg px-4 py-2 h-[40px] shrink-0" // Adjusted styling & height
+              disabled={isLoading || localPrompt.trim() === ''}
+              aria-label={isLoading ? "Sending message" : "Send message"} // Accessibility
             >
-              {isLoading ? 'Sending...' : 'Send'} {/* Change button text */}
-              {!isLoading && <Send className="inline-block h-5 w-5 ml-2" />}
+              {isLoading ? (
+                <Loader2 className="h-5 w-5 animate-spin" /> // Use Loader2 icon
+              ) : (
+                <Send className="h-5 w-5" />
+              )}
+              <span className="sr-only">{isLoading ? 'Sending...' : 'Send'}</span> {/* Screen reader text */}
             </Button>
           </div>
         </CardContent>
       </Card>
-    </motion.div>
+    </div>
   );
 };
