@@ -11,8 +11,8 @@ import {Card, CardContent} from '@/components/ui/card';
 import {Bot, User, Lightbulb, Book, Search, Loader2} from 'lucide-react'; // Updated icons
 
 // Updated Avatars for the new theme
-const USER_AVATAR_URL = 'https://picsum.photos/seed/golden_user/48/48'; // Placeholder user avatar with golden theme
-const BOT_AVATAR_URL = 'https://picsum.photos/seed/golden_bot/48/48'; // Placeholder bot avatar with golden theme
+const USER_AVATAR_URL = 'https://picsum.photos/seed/user_avatar_new/48/48'; // New placeholder user avatar
+const BOT_AVATAR_URL = 'https://picsum.photos/seed/bot_avatar_new/48/48'; // New placeholder bot avatar
 
 interface Message {
   id: string;
@@ -168,7 +168,7 @@ export default function Home() {
 
   const botAvatar = (
     <Avatar className="border-2 border-accent shadow-lg">
-      <AvatarImage src={BOT_AVATAR_URL} alt="AI Avatar" data-ai-hint="golden abstract robot" />
+      <AvatarImage src={BOT_AVATAR_URL} alt="AI Avatar" data-ai-hint="abstract robot" />
       <AvatarFallback>
         <Bot className="h-5 w-5 text-accent-foreground" />
       </AvatarFallback>
@@ -177,7 +177,7 @@ export default function Home() {
 
   const userAvatar = (
     <Avatar className="border-2 border-primary shadow-lg">
-      <AvatarImage src={USER_AVATAR_URL} alt="User Avatar" data-ai-hint="golden user silhouette" />
+      <AvatarImage src={USER_AVATAR_URL} alt="User Avatar" data-ai-hint="user silhouette" />
       <AvatarFallback>
         <User className="h-5 w-5 text-primary-foreground" />
       </AvatarFallback>
@@ -187,7 +187,7 @@ export default function Home() {
   return (
     <div className="flex flex-col items-center justify-start min-h-screen py-8 bg-gradient-to-br from-background via-muted to-background">
       <h1 className="text-4xl font-bold mb-8 text-primary flex items-center gap-3">
-        <Lightbulb className="h-8 w-8 text-primary animate-pulse" /> Golden Chat AI
+        <Lightbulb className="h-8 w-8 text-primary animate-pulse" /> Homework Helper Bot
       </h1>
 
       <div className="w-full max-w-3xl flex flex-col space-y-4 flex-grow px-4">
@@ -265,7 +265,7 @@ export default function Home() {
         />
       </div>
        <footer className="text-center text-muted-foreground text-xs mt-6 pb-4 flex items-center gap-1.5">
-         <Book className="h-3 w-3" /> AI Homework Helper - Powered by Genkit & Golden Insights
+         <Book className="h-3 w-3" /> AI Homework Helper - Powered by Genkit
        </footer>
     </div>
   );

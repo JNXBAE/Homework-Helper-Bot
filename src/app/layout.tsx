@@ -9,7 +9,7 @@ const inter = Inter({
 
 
 export const metadata: Metadata = {
-  title: 'Homework Helper', // Updated title
+  title: 'Homework Helper Bot', // Updated title
   description: 'An intelligent AI chat assistant built with Next.js and Genkit', // Updated description
 };
 
