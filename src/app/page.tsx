@@ -43,7 +43,7 @@ const formatBotMessage = (text: string): React.ReactNode[] => {
     if (section.startsWith('# ')) {
       const headingText = section.substring(2);
       // Use a consistent heading level like h3 for semantic structure within the chat context
-      return <h3 key={`heading-${index}`} className="text-base font-semibold my-2 text-amber-300">{headingText}</h3>;
+      return <h3 key={`heading-${index}`} className="text-base font-semibold my-2 text-accent">{headingText}</h3>;
     }
     // Handle bold text enclosed in **
     const boldRegex = /\*\*(.*?)\*\*/g;
@@ -51,7 +51,7 @@ const formatBotMessage = (text: string): React.ReactNode[] => {
 
     const processPart = (part: string, isBold: boolean, partIndex: number) => {
        if (isBold) {
-        return <strong key={`bold-${index}-${partIndex}`} className="font-semibold text-amber-100">{part}</strong>;
+        return <strong key={`bold-${index}-${partIndex}`} className="font-semibold">{part}</strong>;
       } else {
         // Handle bullet points (lines starting with -) within non-bold parts
         const lines = part.split('\n').map(line => line.trim());
@@ -60,7 +60,7 @@ const formatBotMessage = (text: string): React.ReactNode[] => {
         if (listItems.length > 0 && listItems.length === lines.filter(l => l.length > 0).length) {
           // If all non-empty lines are list items, render as a list
           return (
-            <ul key={`list-${index}-${partIndex}`} className="list-disc list-inside my-1 space-y-0.5 pl-2 text-amber-50">
+            <ul key={`list-${index}-${partIndex}`} className="list-disc list-inside my-1 space-y-0.5 pl-2">
               {listItems.map((item, itemIndex) => (
                 <li key={`list-item-${index}-${partIndex}-${itemIndex}`}>{item.substring(item.indexOf('- ') + 2)}</li>
               ))}
@@ -85,7 +85,7 @@ const formatBotMessage = (text: string): React.ReactNode[] => {
     } else if (!section.startsWith('# ')) {
         // Wrap combined elements in a paragraph, ensuring proper spacing
         // Use prose class here for consistent styling if applicable, or simple div/p
-        return <div key={`paragraph-${index}`} className="my-1 text-amber-50">{elements}</div>;
+        return <div key={`paragraph-${index}`} className="my-1">{elements}</div>;
     }
     // Return null for headings as they are handled above
     return null;
@@ -236,24 +236,29 @@ export default function Home() {
 
   // --- Download/Share Functionality ---
 
+  // Function to draw ruled lines and margin on a PDF page
+  const drawPageLayout = (pdf: jsPDF, startY: number, endY: number, margin: number, leftMarginX: number, ruleSpacing: number) => {
+    // Draw vertical margin line
+    pdf.setDrawColor(255, 0, 0); // Red color for margin line
+    pdf.setLineWidth(0.5);
+    pdf.line(leftMarginX, startY, leftMarginX, endY);
+
+    // Draw horizontal rule lines
+    pdf.setDrawColor(180, 180, 220); // Light blue for ruled lines
+    pdf.setLineWidth(0.2);
+    for (let y = startY + ruleSpacing; y < endY; y += ruleSpacing) {
+        pdf.line(margin, y, pdf.internal.pageSize.getWidth() - margin, y);
+    }
+     pdf.setDrawColor(0, 0, 0); // Reset draw color
+  };
+
+  // Updated PDF export function for "handwritten notes"
   const exportHandwrittenPdf = async () => {
     if (messages.length === 0) {
       console.warn('No messages to export.');
       return;
     }
     setIsExporting(true);
-
-    // Combine messages into a single text block for the PDF
-    const fullChatText = messages
-      .map(message => {
-        const prefix = message.sender === 'user' ? 'You:' : 'Bot:';
-        // Clean up the text - remove formatting specifics if needed
-        let cleanText = message.text.replace(/#+\s?/g, ''); // Remove markdown headings
-        cleanText = cleanText.replace(/\*\*(.*?)\*\*/g, '$1'); // Remove bold markdown
-        cleanText = cleanText.replace(/-\s+/g, ''); // Remove bullet points
-        return `${prefix} ${cleanText}`;
-      })
-      .join('\n\n'); // Double newline between messages
 
     try {
       const pdf = new jsPDF({
@@ -262,73 +267,131 @@ export default function Home() {
         format: 'a4',
       });
 
-      // Attempting to use a system/standard cursive font as fallback
-      // Actual "handwritten" look depends heavily on available fonts and jsPDF capabilities.
-      // The direct URL embedding approach is not reliable.
-      try {
-         // Try setting a generic cursive font - may or may not work depending on PDF viewer/system
-         pdf.setFont('cursive'); // Standard PDF fonts: helvetica, times, courier. Cursive is not standard.
-         // Fallback to a standard font if cursive isn't recognized
-         // pdf.setFont('times', 'normal');
-      } catch (fontError) {
-         console.warn("Could not set 'cursive' font. Falling back to default.", fontError);
-         pdf.setFont('helvetica'); // Default standard font
-      }
+      // --- Standard Font for Simplicity ---
+      // Using standard fonts as true handwriting simulation is complex client-side.
+      // For production, consider server-side rendering or dedicated libraries.
+      pdf.setFont('helvetica', 'normal'); // Default font for fallback
 
-
-      // --- A4 Layout ---
+      // --- A4 Layout & Styling ---
       const pageWidth = pdf.internal.pageSize.getWidth(); // Approx 210mm
       const pageHeight = pdf.internal.pageSize.getHeight(); // Approx 297mm
-      const margin = 15; // mm
-      const maxLineWidth = pageWidth - margin * 2;
-      const lineHeight = 7; // Adjust based on font and desired spacing
-      const fontSize = 12; // Standard font size
+      const margin = 15; // Top/Bottom/Right margin in mm
+      const leftMarginLineX = margin + 10; // Position of the red vertical margin line
+      const contentMargin = leftMarginLineX + 5; // Left margin for the actual text content
+      const maxLineWidth = pageWidth - contentMargin - margin; // Max width for text
+      const lineHeight = 8; // Line height for readability
+      const ruleSpacing = lineHeight; // Space between ruled lines
+      const fontSize = 11; // Base font size
+      const headerFontSize = 14;
+      const subHeaderFontSize = 10;
 
       pdf.setFontSize(fontSize);
 
+      // --- Initial Page Setup ---
+      let currentPage = 1;
+      let y = margin; // Start Y position
+
+      // Draw initial page layout (lines, margin)
+      drawPageLayout(pdf, margin, pageHeight - margin, margin, leftMarginLineX, ruleSpacing);
+
       // --- Header ---
-      const heading = "Homework Notes"; // Example Heading
-      const dateStr = format(new Date(), 'MMMM d, yyyy');
-      pdf.setFontSize(16); // Larger for heading
-      pdf.text(heading, margin, margin + 5);
-      pdf.setFontSize(10); // Smaller for date
-      pdf.text(dateStr, pageWidth - margin - pdf.getTextWidth(dateStr), margin + 5);
-      pdf.setFontSize(fontSize); // Reset to main text size
+       const subject = "Homework"; // Can be dynamic
+       const chapterTitle = "Chat Conversation"; // Can be dynamic
+       const dateStr = format(new Date(), 'MMMM d, yyyy');
+
+       pdf.setFontSize(headerFontSize);
+       pdf.setTextColor(0, 0, 0); // Black ink for header
+       pdf.setFont('helvetica', 'bold'); // Use bold for main subject
+       pdf.text(`Subject: ${subject}`, contentMargin, y + 5);
+       pdf.setFont('helvetica', 'normal'); // Reset font style
+       pdf.setFontSize(subHeaderFontSize);
+       pdf.text(dateStr, pageWidth - margin - pdf.getTextWidth(dateStr), y + 5); // Date top-right
+
+       // Add title below subject/date
+       pdf.setFontSize(fontSize); // Reset to base font size
+       pdf.setFont('helvetica', 'italic'); // Use italic for title
+       pdf.text(`Title: ${chapterTitle}`, contentMargin, y + 15);
+       pdf.setFont('helvetica', 'normal'); // Reset font style
+
 
       // --- Content ---
-      let y = margin + 25; // Start position for text below header
+      y = margin + 25; // Adjust start Y after header content
 
-      // Split text into lines that fit the width
-      const lines = pdf.splitTextToSize(fullChatText, maxLineWidth);
+      for (const message of messages) {
+        // Skip error messages in the PDF notes
+        if (message.error) continue;
 
-      lines.forEach((line: string) => {
-        if (y + lineHeight > pageHeight - margin) {
-          pdf.addPage();
-          y = margin; // Reset Y for new page
-          // Re-add header/date on new page? Optional.
-            pdf.setFontSize(16); // Larger for heading
-            pdf.text(heading, margin, margin + 5);
-            pdf.setFontSize(10); // Smaller for date
-            pdf.text(dateStr, pageWidth - margin - pdf.getTextWidth(dateStr), margin + 5);
-            pdf.setFontSize(fontSize); // Reset to main text size
-            y = margin + 25; // Reset Y for new page with header space
+        // Clean text (minimal cleaning, keep structure)
+        // Remove markdown formatting for simpler text representation
+        const cleanText = message.text
+          .replace(/#+\s?/g, '') // Remove markdown #
+          .replace(/\*\*(.*?)\*\*/g, '$1') // Remove markdown **
+          .replace(/-\s/g, ''); // Remove bullet points prefix for paragraph style
+
+        // Split text into lines that fit the width
+        const lines = pdf.splitTextToSize(cleanText, maxLineWidth);
+
+        // Determine text color based on sender (Q&A style)
+        if (message.sender === 'user') {
+          pdf.setTextColor(0, 0, 0); // Black ink for user (questions)
+          pdf.setFont('helvetica', 'bold'); // Bold for questions
+        } else {
+          pdf.setTextColor(0, 0, 200); // Blue ink for bot (answers)
+           pdf.setFont('helvetica', 'normal'); // Normal for answers
         }
-        pdf.text(line, margin, y);
-        y += lineHeight; // Move to the next line
-      });
+         pdf.setFontSize(fontSize); // Ensure consistent font size
+
+        // Add lines to PDF, handling page breaks
+        lines.forEach((line: string) => {
+          // Check if new line exceeds page height
+          if (y + lineHeight > pageHeight - margin) {
+            pdf.addPage();
+            currentPage++;
+            y = margin + 10; // Reset Y for new page (leave space for header repeat)
+             // Redraw layout on new page
+             drawPageLayout(pdf, margin, pageHeight - margin, margin, leftMarginLineX, ruleSpacing);
+             // Optional: Repeat header/footer on new pages
+             // Add page number at the bottom
+             pdf.setFontSize(subHeaderFontSize);
+             pdf.setTextColor(150, 150, 150); // Grey for page number
+             const pageNumText = `Page ${currentPage}`;
+             pdf.text(pageNumText, pageWidth / 2 - pdf.getTextWidth(pageNumText) / 2, pageHeight - margin + 5);
+
+             y = margin + 10; // Reset Y after potential header/footer
+          }
+          pdf.text(line, contentMargin, y); // Use content margin
+          y += lineHeight; // Move to the next line position
+        });
+
+        // Add a slightly larger gap between Q&A pairs
+        y += lineHeight * 0.8; // Increased gap
+         // Reset font style after each message pair potentially
+         pdf.setFont('helvetica', 'normal');
+      }
+
+      // Add page number to the first page footer
+      pdf.setFontSize(subHeaderFontSize);
+      pdf.setTextColor(150, 150, 150);
+      const pageNumText = `Page 1`;
+      pdf.text(pageNumText, pageWidth / 2 - pdf.getTextWidth(pageNumText) / 2, pageHeight - margin + 5);
+
+
+      // Reset text color after loop
+      pdf.setTextColor(0, 0, 0);
 
       // --- Save PDF ---
       const timestamp = new Date().toISOString().replace(/[:.]/g, '-');
-      const filename = `homework-helper-notes-${timestamp}.pdf`; // Updated filename
+      const filename = `homework-helper-notes-${timestamp}.pdf`;
       pdf.save(filename);
 
     } catch (error) {
-      console.error("Error exporting notes PDF:", error); // Updated error message
-       alert(`Failed to export notes PDF: ${error instanceof Error ? error.message : 'Unknown error'}`);
+      console.error("Error exporting notes PDF:", error);
+      alert(`Failed to export notes PDF: ${error instanceof Error ? error.message : 'Unknown error'}`);
     } finally {
       setIsExporting(false);
     }
   };
+
 
   const exportChat = async (format: 'pdf' | 'png') => {
     if (!chatContainerRef.current || messages.length === 0 || typeof window === 'undefined') {
@@ -338,13 +401,14 @@ export default function Home() {
     setIsExporting(true);
 
     const elementToCapture = chatContainerRef.current;
+    // Temporarily increase height to capture everything, handle potential overflow issues
     const originalStyle = {
         overflow: elementToCapture.style.overflow,
         height: elementToCapture.style.height,
         maxHeight: elementToCapture.style.maxHeight,
     };
 
-    // Temporarily adjust styles for full capture
+    // Temporarily adjust styles for full capture - important for html2canvas
     elementToCapture.style.overflow = 'visible';
     elementToCapture.style.height = 'auto';
     elementToCapture.style.maxHeight = 'none';
@@ -353,35 +417,43 @@ export default function Home() {
     try {
         // Ensure background color is applied directly for capture consistency
         const computedStyle = window.getComputedStyle(document.body);
-        const backgroundColor = computedStyle.backgroundColor || '#1c1917'; // Fallback to a dark color
+        const backgroundColor = computedStyle.backgroundColor || 'hsl(var(--background))'; // Use theme background
 
         const canvas = await html2canvas(elementToCapture, {
             scale: 2, // Increase scale for better resolution
             useCORS: true, // If using external images like avatars
             backgroundColor: backgroundColor, // Ensure capture has background
             scrollX: 0,
-            scrollY: 0, // Capture from top
+            scrollY: -window.scrollY, // Adjust scrollY to capture from the top of the element
             windowWidth: elementToCapture.scrollWidth,
-            windowHeight: elementToCapture.scrollHeight,
+            windowHeight: elementToCapture.scrollHeight, // Capture full scroll height
             logging: true, // Enable logging for debugging
             onclone: (clonedDoc) => {
-              // You might need to reapply some styles in the cloned document
-              // if they are lost during the cloning process.
+              // Reapply styles within the cloned document if needed
               const clonedChatContainer = clonedDoc.querySelector('[data-chat-container]');
               if (clonedChatContainer instanceof HTMLElement) {
                  clonedChatContainer.style.backgroundColor = backgroundColor;
-                 // Ensure prose styles are applied if needed
+                 // Ensure prose styles and text colors are applied correctly in the clone
                  clonedChatContainer.querySelectorAll('.prose').forEach(el => {
                      if (el instanceof HTMLElement) {
-                         el.style.color = 'hsl(var(--foreground))'; // Reapply base text color if needed
+                         el.style.color = 'hsl(var(--foreground))'; // Reapply base text color
                      }
                  });
-              }
+                  clonedChatContainer.querySelectorAll('[class*="text-"]').forEach(el => {
+                    if(el instanceof HTMLElement) {
+                       const computedColor = window.getComputedStyle(el).color;
+                       el.style.color = computedColor; // Reapply computed text colors
+                    }
+                  });
+                   clonedChatContainer.style.height = 'auto'; // Ensure height is auto in clone
+                   clonedChatContainer.style.maxHeight = 'none';
+                   clonedChatContainer.style.overflow = 'visible';
 
+              }
             }
         });
 
-        // Restore original styles
+        // Restore original styles after capture
         elementToCapture.style.overflow = originalStyle.overflow;
         elementToCapture.style.height = originalStyle.height;
         elementToCapture.style.maxHeight = originalStyle.maxHeight;
@@ -409,7 +481,7 @@ export default function Home() {
              const pdfWidth = pdf.internal.pageSize.getWidth();
              const pdfHeight = pdf.internal.pageSize.getHeight();
 
-             // Check if canvas fits PDF page, otherwise scale down
+             // Calculate scaling to fit the image within the PDF page
              let imgWidth = canvas.width;
              let imgHeight = canvas.height;
              const ratio = imgWidth / imgHeight;
@@ -423,7 +495,7 @@ export default function Home() {
                 imgWidth = imgHeight * ratio;
              }
 
-             // Center the image on the page (optional)
+             // Center the image on the page
              const x = (pdfWidth - imgWidth) / 2;
              const y = (pdfHeight - imgHeight) / 2;
 
@@ -438,7 +510,6 @@ export default function Home() {
             elementToCapture.style.height = originalStyle.height;
             elementToCapture.style.maxHeight = originalStyle.maxHeight;
         }
-        // Optionally show an error message to the user
          alert(`Failed to export chat: ${error instanceof Error ? error.message : 'Unknown error'}`);
     } finally {
       setIsExporting(false);
@@ -448,41 +519,41 @@ export default function Home() {
 
 
   const botAvatar = (
-    <Avatar className="border-2 border-amber-400 shadow-lg">
+    <Avatar className="border-2 border-accent shadow-lg">
       <AvatarImage src={BOT_AVATAR_URL} alt="AI Avatar" data-ai-hint="golden robot" />
       <AvatarFallback>
-        <Bot className="h-5 w-5 text-amber-900" />
+        <Bot className="h-5 w-5 text-primary-foreground" />
       </AvatarFallback>
     </Avatar>
   );
 
   const userAvatar = (
-    <Avatar className="border-2 border-amber-600 shadow-lg">
+    <Avatar className="border-2 border-primary shadow-lg">
       <AvatarImage src={USER_AVATAR_URL} alt="User Avatar" data-ai-hint="golden user outline" />
       <AvatarFallback>
-        <User className="h-5 w-5 text-amber-100" />
+        <User className="h-5 w-5 text-primary-foreground" />
       </AvatarFallback>
     </Avatar>
   );
 
   return (
-    <div className="flex flex-col items-center justify-start min-h-screen py-8 bg-gradient-to-br from-amber-950 via-neutral-900 to-amber-950 text-foreground">
+    <div className="flex flex-col items-center justify-start min-h-screen py-8 bg-gradient-to-br from-background to-background/90 text-foreground">
       <div className="flex justify-between items-center w-full max-w-3xl px-4 mb-6">
-        <h1 className="text-3xl sm:text-4xl font-bold text-amber-300 flex items-center gap-2 sm:gap-3">
-            <Lightbulb className="h-7 w-7 sm:h-8 sm:w-8 text-amber-300 animate-pulse" /> Homework Helper Bot
+        <h1 className="text-3xl sm:text-4xl font-bold text-primary flex items-center gap-2 sm:gap-3">
+            <Lightbulb className="h-7 w-7 sm:h-8 sm:w-8 text-accent animate-pulse" /> Homework Helper Bot
         </h1>
         <DropdownMenu>
             <DropdownMenuTrigger asChild>
-            <Button variant="outline" size="icon" className="bg-amber-800 border-amber-600 hover:bg-amber-700 text-amber-100 disabled:opacity-60" disabled={isLoading || isExporting || messages.length === 0}>
+            <Button variant="outline" size="icon" className="bg-primary/80 border-primary/60 hover:bg-primary/70 text-primary-foreground disabled:opacity-60" disabled={isLoading || isExporting || messages.length === 0}>
                 {isExporting ? <Loader2 className="h-4 w-4 animate-spin" /> : <Download className="h-4 w-4" />}
                 <span className="sr-only">Download Options</span>
             </Button>
             </DropdownMenuTrigger>
-            <DropdownMenuContent align="end" className="bg-amber-900 border-amber-700 text-amber-100 shadow-lg">
+            <DropdownMenuContent align="end" className="bg-popover border-border text-popover-foreground shadow-lg">
                  <DropdownMenuItem
                     onClick={() => exportChat('pdf')}
                     disabled={isExporting}
-                    className="hover:bg-amber-800 focus:bg-amber-800 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
+                    className="hover:bg-accent/10 focus:bg-accent/10 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
                 >
                     <FileText className="mr-2 h-4 w-4" />
                     <span>Export Chat as PDF</span>
@@ -490,7 +561,7 @@ export default function Home() {
                 <DropdownMenuItem
                     onClick={() => exportChat('png')}
                     disabled={isExporting}
-                    className="hover:bg-amber-800 focus:bg-amber-800 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
+                    className="hover:bg-accent/10 focus:bg-accent/10 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
                 >
                     <ImageIcon className="mr-2 h-4 w-4" />
                     <span>Export Chat as PNG</span>
@@ -498,7 +569,7 @@ export default function Home() {
                 <DropdownMenuItem
                     onClick={exportHandwrittenPdf} // Use the updated export function
                     disabled={isExporting || messages.length === 0}
-                    className="hover:bg-amber-800 focus:bg-amber-800 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
+                    className="hover:bg-accent/10 focus:bg-accent/10 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
                 >
                     <NotebookPen className="mr-2 h-4 w-4" />
                     <span>Export Notes PDF</span> {/* Updated label */}
@@ -510,7 +581,7 @@ export default function Home() {
 
 
       <div className="w-full max-w-3xl flex flex-col space-y-4 flex-grow px-4 mb-4"> {/* Added mb-4 */}
-        <Card className="rounded-xl shadow-2xl bg-gradient-to-b from-neutral-800/80 to-neutral-900/90 backdrop-blur-sm flex-grow flex flex-col overflow-hidden border border-amber-700/50">
+        <Card className="rounded-xl shadow-2xl bg-card/90 backdrop-blur-sm flex-grow flex flex-col overflow-hidden border border-border/50">
            <CardContent className="p-4 sm:p-6 flex-grow flex flex-col">
              {/* ScrollArea wraps the chat content */}
              <ScrollArea className="flex-grow w-full rounded-md -mr-2" viewportRef={scrollAreaViewportRef}> {/* Negative margin to offset scrollbar */}
@@ -527,10 +598,10 @@ export default function Home() {
                     <div
                       className={`rounded-lg p-3 text-sm shadow-md max-w-[85%] break-words transition-opacity duration-300 ease-in-out ${
                         message.sender === 'user'
-                          ? 'bg-gradient-to-r from-amber-600 to-amber-500 text-amber-950 rounded-br-none animate-fade-in-right' // User message style
+                          ? 'bg-gradient-to-r from-primary to-primary/90 text-primary-foreground rounded-br-none animate-fade-in-right' // User message style
                           : message.error
-                            ? 'bg-gradient-to-r from-red-700 to-red-600 text-red-100 border border-red-500 rounded-bl-none animate-fade-in-left' // Error message style
-                            : 'bg-neutral-700/90 text-amber-50 rounded-bl-none animate-fade-in-left' // Bot message style
+                            ? 'bg-gradient-to-r from-destructive to-destructive/90 text-destructive-foreground border border-destructive/70 rounded-bl-none animate-fade-in-left' // Error message style
+                            : 'bg-secondary/80 text-secondary-foreground rounded-bl-none animate-fade-in-left' // Bot message style
                       }`}
                     >
                       {message.sender === 'user' ? (
@@ -550,8 +621,8 @@ export default function Home() {
                  {isLoading && (
                   <div className="flex items-center space-x-3 justify-start animate-fade-in-left">
                     {botAvatar}
-                    <div className="rounded-lg p-3 text-sm bg-neutral-700/80 text-amber-100 shadow-md animate-pulse flex items-center space-x-2">
-                       <Loader2 className="h-4 w-4 animate-spin text-amber-400" />
+                    <div className="rounded-lg p-3 text-sm bg-secondary/70 text-secondary-foreground shadow-md animate-pulse flex items-center space-x-2">
+                       <Loader2 className="h-4 w-4 animate-spin text-accent" />
                        <span>Thinking...</span>
                     </div>
                   </div>
@@ -561,16 +632,16 @@ export default function Home() {
               </div>
             </ScrollArea>
              {suggestedTerms.length > 0 && !isLoading && (
-              <div className="flex flex-wrap justify-start gap-2 pt-3 mt-3 border-t border-amber-700/30"> {/* Added mt-3 */}
+              <div className="flex flex-wrap justify-start gap-2 pt-3 mt-3 border-t border-border/30"> {/* Added mt-3 */}
                 {suggestedTerms.map((term, index) => (
                   <Badge
                     key={index}
                     variant="outline"
-                    className="bg-amber-800/60 text-amber-100 border-amber-600/60 rounded-full px-3 py-1 text-xs font-medium cursor-pointer hover:bg-amber-700/70 transition-colors shadow-sm hover:shadow-md"
+                    className="bg-accent/20 text-accent-foreground border-accent/40 rounded-full px-3 py-1 text-xs font-medium cursor-pointer hover:bg-accent/30 transition-colors shadow-sm hover:shadow-md"
                     onClick={() => handleSuggestionClick(term)}
                     aria-label={`Suggest search term: ${term}`}
                   >
-                    <Search className="h-3 w-3 mr-1 text-amber-300" /> {term}
+                    <Search className="h-3 w-3 mr-1 text-accent" /> {term}
                   </Badge>
                 ))}
               </div>
@@ -585,7 +656,7 @@ export default function Home() {
           isLoading={isLoading}
         />
       </div>
-       <footer className="text-center text-amber-400/70 text-xs mt-auto pb-4 flex items-center gap-1.5 justify-center"> {/* Added justify-center */}
+       <footer className="text-center text-muted-foreground text-xs mt-auto pb-4 flex items-center gap-1.5 justify-center"> {/* Added justify-center */}
          <Book className="h-3 w-3" /> Developed by MJ (Mohamed Jubair K)
        </footer>
     </div>
@@ -616,6 +687,7 @@ const animationStyles = `
     font-size: 1.05em; /* Slightly larger than base text */
   }
   .prose strong {
+     /* Use foreground or slightly brighter variation */
      color: hsl(var(--foreground));
      font-weight: 600; /* Ensure sufficient weight */
   }
@@ -659,3 +731,4 @@ if (typeof window !== 'undefined') {
 //   link.rel = 'stylesheet';
 //   document.head.appendChild(link);
 // }
+
