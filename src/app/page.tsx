@@ -22,9 +22,12 @@ interface Message {
   error?: boolean; // Add an error property to the Message interface
 }
 
-// Function to format the bot's message with improved readability
+// Function to format the bot's message with improved readability and remove commas
 const formatBotMessage = (text: string): React.ReactNode[] => {
-  const sections = text.split('\n\n');
+  // Remove all commas from the text
+  const textWithoutCommas = text.replace(/,/g, '');
+
+  const sections = textWithoutCommas.split('\n\n');
   return sections.map((section, index) => {
     if (section.startsWith('# ')) {
       // Heading
@@ -238,7 +241,7 @@ export default function Home() {
 
         <Card className="rounded-2xl shadow-lg">
           <CardContent className="p-8">
-            <ScrollArea className="h-[500px] w-full rounded-md">
+            <ScrollArea className="h-[500px] w-full rounded-md" ref={scrollAreaRef}>
               <div className="flex flex-col space-y-5">
                 {messages.map(message => (
                   <motion.div
@@ -291,4 +294,3 @@ export default function Home() {
     </motion.div>
   );
 }
-
