@@ -3,7 +3,7 @@
 import {useState, useEffect, useRef, useCallback} from 'react';
 import {PromptInput} from '@/components/prompt-input';
 import {Avatar, AvatarFallback, AvatarImage} from '@/components/ui/avatar';
-import {ScrollArea} from '@/components/ui/scroll-area';
+import {ScrollArea, ScrollBar} from '@/components/ui/scroll-area'; // Import ScrollBar if needed
 import {generateHomeworkText} from '@/ai/flows/generate-homework-text';
 import {suggestSearchTerms} from '@/ai/flows/suggest-search-terms';
 import {Badge} from '@/components/ui/badge';
@@ -67,7 +67,7 @@ const fadeInVariants = {
 export default function Home() {
   const [messages, setMessages] = useState<Message[]>([]);
   const [isLoading, setIsLoading] = useState(false);
-  const scrollAreaRef = useRef<React.ElementRef<typeof ScrollArea>>(null);
+  const scrollAreaViewportRef = useRef<HTMLDivElement>(null); // Ref for the Viewport
   const [suggestedTerms, setSuggestedTerms] = useState<string[]>([]);
   const [currentPrompt, setCurrentPrompt] = useState<string>('');
 
@@ -76,7 +76,9 @@ export default function Home() {
   }, [messages]);
 
   const scrollToBottom = () => {
-    scrollAreaRef.current?.scrollToBottom();
+    if (scrollAreaViewportRef.current) {
+      scrollAreaViewportRef.current.scrollTop = scrollAreaViewportRef.current.scrollHeight;
+    }
   };
 
   const handleGenerateText = async (text: string) => {
@@ -87,8 +89,10 @@ export default function Home() {
     };
 
     setMessages(prevMessages => [...prevMessages, userMessage]);
-
     setIsLoading(true);
+    setCurrentPrompt(''); // Clear input field after sending
+    setSuggestedTerms([]); // Clear suggestions after sending
+
     try {
       const response = await generateHomeworkText({prompt: text});
 
@@ -100,31 +104,31 @@ export default function Home() {
         };
         setMessages(prevMessages => [...prevMessages, botMessage]);
 
-        // After generating text, suggest search terms
-        const chatHistory = messages.map(m => m.text);
+        // Suggest search terms based on the new context
+        const chatHistory = [...messages, userMessage].map(m => m.text);
         const searchTermSuggestions = await suggestSearchTerms({
-          chatHistory: [...chatHistory, text],
+          chatHistory: chatHistory,
         });
 
         if (searchTermSuggestions) {
           setSuggestedTerms(searchTermSuggestions.suggestedSearchTerms);
         } else {
-          setMessages(prevMessages => [
-            ...prevMessages,
-            {
-              id: `error-${Date.now()}`,
-              text: 'Failed to generate search term suggestions.',
-              sender: 'bot',
-              error: true,
-            },
-          ]);
-          setSuggestedTerms([]);
+           setMessages(prevMessages => [
+             ...prevMessages,
+             {
+               id: `error-suggestions-${Date.now()}`,
+               text: 'Failed to generate search term suggestions.',
+               sender: 'bot',
+               error: true,
+             },
+           ]);
+           setSuggestedTerms([]);
         }
       } else {
         setMessages(prevMessages => [
           ...prevMessages,
           {
-            id: `error-${Date.now()}`,
+            id: `error-generate-${Date.now()}`,
             text: 'Failed to generate homework text. Please try again.',
             sender: 'bot',
             error: true,
@@ -136,24 +140,26 @@ export default function Home() {
       setMessages(prevMessages => [
         ...prevMessages,
         {
-          id: `error-${Date.now()}`,
-          text: error.message || 'An error occurred while generating the text.', // Display the actual error message
+          id: `error-catch-${Date.now()}`,
+          text: error.message || 'An error occurred while generating the text.',
           sender: 'bot',
-          error: true, // Flag the message as an error
+          error: true,
         },
       ]);
+       setSuggestedTerms([]); // Clear suggestions on error
     } finally {
       setIsLoading(false);
     }
   };
 
-  const handleInputChange = async (text: string) => {
+ const handleInputChange = useCallback(async (text: string) => {
     setCurrentPrompt(text);
 
-    // Suggest search terms based on the current prompt
-    if (text.trim() !== '') {
+    // Debounce suggestion fetching or fetch only when user pauses typing
+    if (text.trim() !== '' && !isLoading) {
       try {
         const chatHistory = messages.map(m => m.text);
+        // Include current input for better suggestions
         const searchTermSuggestions = await suggestSearchTerms({
           chatHistory: [...chatHistory, text],
         });
@@ -162,36 +168,22 @@ export default function Home() {
           setSuggestedTerms(searchTermSuggestions.suggestedSearchTerms);
         } else {
           setSuggestedTerms([]); // Clear suggestions in case of error
-          setMessages(prevMessages => [  // Display the error message in the chat UI
-            ...prevMessages,
-            {
-              id: `error-${Date.now()}`,
-              text: 'Failed to generate search term suggestions.',
-              sender: 'bot',
-              error: true,
-            },
-          ]);
+           // Optionally display a subtle error or log it, avoid spamming the chat UI
+           console.warn('Failed to generate search term suggestions during input change.');
         }
       } catch (error: any) {
-        console.error('Error generating suggestions:', error);
+        console.error('Error generating suggestions during input change:', error);
         setSuggestedTerms([]); // Clear suggestions in case of error
-        setMessages(prevMessages => [  // Display the error message in the chat UI
-          ...prevMessages,
-          {
-            id: `error-${Date.now()}`,
-            text: error.message || 'An error occurred while generating suggestions.',
-            sender: 'bot',
-            error: true,
-          },
-        ]);
       }
     } else {
-      setSuggestedTerms([]); // Clear suggestions if the input is empty
+      setSuggestedTerms([]); // Clear suggestions if the input is empty or AI is busy
     }
-  };
+  }, [messages, isLoading]); // Dependencies for useCallback
+
 
   const handleSuggestionClick = (term: string) => {
-    handleGenerateText(term);
+     setCurrentPrompt(term); // Optionally fill the input with the suggestion
+     handleGenerateText(term); // Directly send the suggestion as a prompt
   };
 
   const botAvatar = (
@@ -226,7 +218,7 @@ export default function Home() {
 
       <div className="w-full max-w-3xl flex flex-col space-y-6">
         {suggestedTerms.length > 0 && (
-          <div className="flex flex-wrap justify-start gap-2 mb-4">
+          <div className="flex flex-wrap justify-start gap-2 mb-4 px-6"> {/* Added padding */}
             {suggestedTerms.map((term, index) => (
               <Badge
                 key={index}
@@ -241,8 +233,9 @@ export default function Home() {
 
         <Card className="rounded-2xl shadow-lg">
           <CardContent className="p-8">
-            <ScrollArea className="h-[500px] w-full rounded-md" ref={scrollAreaRef}>
-              <div className="flex flex-col space-y-5">
+             {/* Attach ref to the Viewport component via ScrollArea prop */}
+            <ScrollArea className="h-[500px] w-full rounded-md" viewportRef={scrollAreaViewportRef}>
+              <div className="flex flex-col space-y-5 pr-4"> {/* Added padding-right to avoid scrollbar overlap */}
                 {messages.map(message => (
                   <motion.div
                     key={message.id}
@@ -256,16 +249,18 @@ export default function Home() {
                   >
                     {message.sender === 'bot' && botAvatar}
                     <div
-                      className={`rounded-xl p-4 text-sm break-words shadow-md ${
+                      className={`rounded-xl p-4 text-sm break-words shadow-md max-w-[80%] ${ // Added max-width
                         message.sender === 'user'
                           ? 'bg-primary text-primary-foreground'
-                          : message.error // Apply destructive style if it's an error message
+                          : message.error
                             ? 'bg-destructive text-destructive-foreground'
                             : 'bg-secondary text-secondary-foreground'
                       }`}
                     >
                       {message.sender === 'user' ? (
                         message.text
+                      ) : message.error ? ( // Render error text directly
+                         message.text
                       ) : (
                         <div>{formatBotMessage(message.text)}</div>
                       )}
@@ -282,13 +277,16 @@ export default function Home() {
                   </div>
                 )}
               </div>
+               {/*<ScrollBar orientation="vertical" />*/} {/* Optionally add ScrollBar */}
             </ScrollArea>
           </CardContent>
         </Card>
 
         <PromptInput
+          currentValue={currentPrompt} // Pass current prompt value
           onGenerateText={handleGenerateText}
           onInputChange={handleInputChange}
+          isLoading={isLoading} // Pass loading state
         />
       </div>
     </motion.div>
