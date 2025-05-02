@@ -9,7 +9,7 @@ const inter = Inter({
 
 
 export const metadata: Metadata = {
-  title: 'AI Chat Assistant', // Updated title
+  title: 'Homework Helper', // Updated title
   description: 'An intelligent AI chat assistant built with Next.js and Genkit', // Updated description
 };
 
@@ -19,7 +19,7 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="en" className="dark"> {/* Optionally force dark mode */}
+    <html lang="en" className="dark">
       <body className={`${inter.variable} font-sans antialiased bg-background text-foreground`}> {/* Apply font variable */}
         {children}
       </body>
