@@ -262,19 +262,18 @@ export default function Home() {
         format: 'a4',
       });
 
-      // Add Google Font - Patrick Hand (ensure this font is available or hosted)
-      // Note: Embedding fonts directly in jsPDF can be complex and might require
-      // font files (.ttf) and conversion. This is a basic attempt.
-      // If 'Patrick Hand' isn't standard, this might fallback or fail.
-      // For reliable embedding, consider using a library like pdf-lib or server-side generation.
-       try {
-           pdf.addFont('https://fonts.gstatic.com/s/patrickhand/v19/LDI1apSQOAYtSuYWp8ZhfYeMWcj-_w.ttf', 'PatrickHand', 'normal');
-           pdf.setFont('PatrickHand');
-       } catch (fontError) {
-           console.warn("Could not load/embed 'Patrick Hand' font. Falling back to default.", fontError);
-           // Fallback to a standard cursive or default font if embedding fails
-           // pdf.setFont('cursive'); // Or pdf.setFont('times', 'normal');
-       }
+      // Attempting to use a system/standard cursive font as fallback
+      // Actual "handwritten" look depends heavily on available fonts and jsPDF capabilities.
+      // The direct URL embedding approach is not reliable.
+      try {
+         // Try setting a generic cursive font - may or may not work depending on PDF viewer/system
+         pdf.setFont('cursive'); // Standard PDF fonts: helvetica, times, courier. Cursive is not standard.
+         // Fallback to a standard font if cursive isn't recognized
+         // pdf.setFont('times', 'normal');
+      } catch (fontError) {
+         console.warn("Could not set 'cursive' font. Falling back to default.", fontError);
+         pdf.setFont('helvetica'); // Default standard font
+      }
 
 
       // --- A4 Layout ---
@@ -282,15 +281,15 @@ export default function Home() {
       const pageHeight = pdf.internal.pageSize.getHeight(); // Approx 297mm
       const margin = 15; // mm
       const maxLineWidth = pageWidth - margin * 2;
-      const lineHeight = 7; // Adjust for handwriting style font size
-      const fontSize = 14; // Adjust font size for handwriting style
+      const lineHeight = 7; // Adjust based on font and desired spacing
+      const fontSize = 12; // Standard font size
 
       pdf.setFontSize(fontSize);
 
       // --- Header ---
       const heading = "Homework Notes"; // Example Heading
       const dateStr = format(new Date(), 'MMMM d, yyyy');
-      pdf.setFontSize(18); // Larger for heading
+      pdf.setFontSize(16); // Larger for heading
       pdf.text(heading, margin, margin + 5);
       pdf.setFontSize(10); // Smaller for date
       pdf.text(dateStr, pageWidth - margin - pdf.getTextWidth(dateStr), margin + 5);
@@ -307,6 +306,12 @@ export default function Home() {
           pdf.addPage();
           y = margin; // Reset Y for new page
           // Re-add header/date on new page? Optional.
+            pdf.setFontSize(16); // Larger for heading
+            pdf.text(heading, margin, margin + 5);
+            pdf.setFontSize(10); // Smaller for date
+            pdf.text(dateStr, pageWidth - margin - pdf.getTextWidth(dateStr), margin + 5);
+            pdf.setFontSize(fontSize); // Reset to main text size
+            y = margin + 25; // Reset Y for new page with header space
         }
         pdf.text(line, margin, y);
         y += lineHeight; // Move to the next line
@@ -314,12 +319,12 @@ export default function Home() {
 
       // --- Save PDF ---
       const timestamp = new Date().toISOString().replace(/[:.]/g, '-');
-      const filename = `homework-helper-handwritten-${timestamp}.pdf`;
+      const filename = `homework-helper-notes-${timestamp}.pdf`; // Updated filename
       pdf.save(filename);
 
     } catch (error) {
-      console.error("Error exporting handwritten PDF:", error);
-       alert(`Failed to export handwritten PDF: ${error instanceof Error ? error.message : 'Unknown error'}`);
+      console.error("Error exporting notes PDF:", error); // Updated error message
+       alert(`Failed to export notes PDF: ${error instanceof Error ? error.message : 'Unknown error'}`);
     } finally {
       setIsExporting(false);
     }
@@ -470,7 +475,7 @@ export default function Home() {
             <DropdownMenuTrigger asChild>
             <Button variant="outline" size="icon" className="bg-amber-800 border-amber-600 hover:bg-amber-700 text-amber-100 disabled:opacity-60" disabled={isLoading || isExporting || messages.length === 0}>
                 {isExporting ? <Loader2 className="h-4 w-4 animate-spin" /> : <Download className="h-4 w-4" />}
-                <span className="sr-only">Download Chat</span>
+                <span className="sr-only">Download Options</span>
             </Button>
             </DropdownMenuTrigger>
             <DropdownMenuContent align="end" className="bg-amber-900 border-amber-700 text-amber-100 shadow-lg">
@@ -480,7 +485,7 @@ export default function Home() {
                     className="hover:bg-amber-800 focus:bg-amber-800 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
                 >
                     <FileText className="mr-2 h-4 w-4" />
-                    <span>Export as PDF</span>
+                    <span>Export Chat as PDF</span>
                 </DropdownMenuItem>
                 <DropdownMenuItem
                     onClick={() => exportChat('png')}
@@ -488,15 +493,15 @@ export default function Home() {
                     className="hover:bg-amber-800 focus:bg-amber-800 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
                 >
                     <ImageIcon className="mr-2 h-4 w-4" />
-                    <span>Export as PNG</span>
+                    <span>Export Chat as PNG</span>
                 </DropdownMenuItem>
                 <DropdownMenuItem
-                    onClick={exportHandwrittenPdf} // Add the new export option
+                    onClick={exportHandwrittenPdf} // Use the updated export function
                     disabled={isExporting || messages.length === 0}
                     className="hover:bg-amber-800 focus:bg-amber-800 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
                 >
-                    <NotebookPen className="mr-2 h-4 w-4" /> {/* New Icon */}
-                    <span>Export Handwritten PDF</span>
+                    <NotebookPen className="mr-2 h-4 w-4" />
+                    <span>Export Notes PDF</span> {/* Updated label */}
                 </DropdownMenuItem>
                  {/* Add more export options here if needed (e.g., TXT, DOC - would require different implementation) */}
             </DropdownMenuContent>
@@ -646,10 +651,11 @@ if (typeof window !== 'undefined') {
   }
 }
 
-// Preload the font if possible
-if (typeof window !== 'undefined') {
-  const link = document.createElement('link');
-  link.href = 'https://fonts.googleapis.com/css2?family=Patrick+Hand&display=swap';
-  link.rel = 'stylesheet';
-  document.head.appendChild(link);
-}
+// Preload the font if possible - This is not used for PDF generation anymore,
+// but might be useful for UI styling if Patrick Hand is needed elsewhere.
+// if (typeof window !== 'undefined') {
+//   const link = document.createElement('link');
+//   link.href = 'https://fonts.googleapis.com/css2?family=Patrick+Hand&display=swap';
+//   link.rel = 'stylesheet';
+//   document.head.appendChild(link);
+// }
