@@ -15,6 +15,10 @@ import {
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuTrigger,
+  DropdownMenuSub,
+  DropdownMenuSubTrigger,
+  DropdownMenuSubContent,
+  DropdownMenuPortal,
 } from "@/components/ui/dropdown-menu";
 import { Button } from "@/components/ui/button";
 import html2canvas from 'html2canvas';
@@ -31,6 +35,15 @@ interface Message {
   sender: 'user' | 'bot';
   error?: boolean;
 }
+
+// Define handwriting styles using standard jsPDF fonts
+const handwritingStyles = [
+  { name: 'Neat', font: 'helvetica', style: 'normal' },
+  { name: 'Cursive-Like', font: 'times', style: 'italic' }, // Simulate cursive with Times Italic
+  { name: 'Blocky', font: 'courier', style: 'normal' }, // Courier for blocky
+  { name: 'Bold', font: 'helvetica', style: 'bold' }, // Standard bold
+];
+type HandwritingStyle = typeof handwritingStyles[number];
 
 // Function to format bot messages, removing commas and applying basic styling
 const formatBotMessage = (text: string): React.ReactNode[] => {
@@ -253,7 +266,7 @@ export default function Home() {
   };
 
   // Updated PDF export function for "handwritten notes"
-  const exportHandwrittenPdf = async () => {
+  const exportHandwrittenPdf = async (selectedStyle: HandwritingStyle) => {
     if (messages.length === 0) {
       console.warn('No messages to export.');
       return;
@@ -268,9 +281,8 @@ export default function Home() {
       });
 
       // --- Standard Font for Simplicity ---
-      // Using standard fonts as true handwriting simulation is complex client-side.
-      // For production, consider server-side rendering or dedicated libraries.
-      pdf.setFont('helvetica', 'normal'); // Default font for fallback
+      // Use selected standard font and style
+      pdf.setFont(selectedStyle.font, selectedStyle.style);
 
       // --- A4 Layout & Styling ---
       const pageWidth = pdf.internal.pageSize.getWidth(); // Approx 210mm
@@ -299,19 +311,21 @@ export default function Home() {
        const chapterTitle = "Chat Conversation"; // Can be dynamic
        const dateStr = format(new Date(), 'MMMM d, yyyy');
 
+       // Use a standard, readable font for the main header parts
+       pdf.setFont('helvetica', 'bold');
        pdf.setFontSize(headerFontSize);
        pdf.setTextColor(0, 0, 0); // Black ink for header
-       pdf.setFont('helvetica', 'bold'); // Use bold for main subject
        pdf.text(`Subject: ${subject}`, contentMargin, y + 5);
+
        pdf.setFont('helvetica', 'normal'); // Reset font style
        pdf.setFontSize(subHeaderFontSize);
        pdf.text(dateStr, pageWidth - margin - pdf.getTextWidth(dateStr), y + 5); // Date top-right
 
-       // Add title below subject/date
+       // Add title below subject/date - maybe use the selected style here?
+       pdf.setFont(selectedStyle.font, selectedStyle.style); // Apply selected style to title
        pdf.setFontSize(fontSize); // Reset to base font size
-       pdf.setFont('helvetica', 'italic'); // Use italic for title
        pdf.text(`Title: ${chapterTitle}`, contentMargin, y + 15);
-       pdf.setFont('helvetica', 'normal'); // Reset font style
+       pdf.setFont(selectedStyle.font, selectedStyle.style); // Ensure selected style is active
 
 
       // --- Content ---
@@ -331,13 +345,15 @@ export default function Home() {
         // Split text into lines that fit the width
         const lines = pdf.splitTextToSize(cleanText, maxLineWidth);
 
-        // Determine text color based on sender (Q&A style)
+        // Determine text color and font style based on sender (Q&A style)
         if (message.sender === 'user') {
           pdf.setTextColor(0, 0, 0); // Black ink for user (questions)
-          pdf.setFont('helvetica', 'bold'); // Bold for questions
+          // Keep user questions in the selected style, maybe make it slightly bolder if not already bold
+          pdf.setFont(selectedStyle.font, selectedStyle.style === 'bold' ? 'bold' : selectedStyle.style);
         } else {
           pdf.setTextColor(0, 0, 200); // Blue ink for bot (answers)
-           pdf.setFont('helvetica', 'normal'); // Normal for answers
+          // Keep bot answers in the selected style
+          pdf.setFont(selectedStyle.font, selectedStyle.style);
         }
          pdf.setFontSize(fontSize); // Ensure consistent font size
 
@@ -352,12 +368,16 @@ export default function Home() {
              drawPageLayout(pdf, margin, pageHeight - margin, margin, leftMarginLineX, ruleSpacing);
              // Optional: Repeat header/footer on new pages
              // Add page number at the bottom
+             pdf.setFont('helvetica', 'normal'); // Use standard font for page number
              pdf.setFontSize(subHeaderFontSize);
              pdf.setTextColor(150, 150, 150); // Grey for page number
              const pageNumText = `Page ${currentPage}`;
              pdf.text(pageNumText, pageWidth / 2 - pdf.getTextWidth(pageNumText) / 2, pageHeight - margin + 5);
 
              y = margin + 10; // Reset Y after potential header/footer
+              // Reapply selected font after adding page/elements
+              pdf.setFont(selectedStyle.font, selectedStyle.style);
+              pdf.setFontSize(fontSize);
           }
           pdf.text(line, contentMargin, y); // Use content margin
           y += lineHeight; // Move to the next line position
@@ -365,11 +385,12 @@ export default function Home() {
 
         // Add a slightly larger gap between Q&A pairs
         y += lineHeight * 0.8; // Increased gap
-         // Reset font style after each message pair potentially
-         pdf.setFont('helvetica', 'normal');
+         // Reset font style potentially needed if styles varied greatly
+         pdf.setFont(selectedStyle.font, selectedStyle.style);
       }
 
       // Add page number to the first page footer
+      pdf.setFont('helvetica', 'normal');
       pdf.setFontSize(subHeaderFontSize);
       pdf.setTextColor(150, 150, 150);
       const pageNumText = `Page 1`;
@@ -381,7 +402,7 @@ export default function Home() {
 
       // --- Save PDF ---
       const timestamp = new Date().toISOString().replace(/[:.]/g, '-');
-      const filename = `homework-helper-notes-${timestamp}.pdf`;
+      const filename = `homework-helper-notes-${selectedStyle.name.toLowerCase()}-${timestamp}.pdf`;
       pdf.save(filename);
 
     } catch (error) {
@@ -566,14 +587,31 @@ export default function Home() {
                     <ImageIcon className="mr-2 h-4 w-4" />
                     <span>Export Chat as PNG</span>
                 </DropdownMenuItem>
-                <DropdownMenuItem
-                    onClick={exportHandwrittenPdf} // Use the updated export function
-                    disabled={isExporting || messages.length === 0}
-                    className="hover:bg-accent/10 focus:bg-accent/10 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
-                >
-                    <NotebookPen className="mr-2 h-4 w-4" />
-                    <span>Export Notes PDF</span> {/* Updated label */}
-                </DropdownMenuItem>
+                 {/* Submenu for Handwritten Notes */}
+                 <DropdownMenuSub>
+                    <DropdownMenuSubTrigger
+                        disabled={isExporting || messages.length === 0}
+                        className="hover:bg-accent/10 focus:bg-accent/10 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
+                    >
+                        <NotebookPen className="mr-2 h-4 w-4" />
+                        <span>Export Notes PDF</span>
+                    </DropdownMenuSubTrigger>
+                    <DropdownMenuPortal>
+                        <DropdownMenuSubContent className="bg-popover border-border text-popover-foreground shadow-lg">
+                             <p className="px-2 py-1.5 text-xs font-medium text-muted-foreground">Select Style:</p>
+                             {handwritingStyles.map((style) => (
+                                <DropdownMenuItem
+                                    key={style.name}
+                                    onClick={() => exportHandwrittenPdf(style)}
+                                    disabled={isExporting}
+                                    className="hover:bg-accent/10 focus:bg-accent/10 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
+                                >
+                                    <span>{style.name}</span>
+                                </DropdownMenuItem>
+                             ))}
+                        </DropdownMenuSubContent>
+                    </DropdownMenuPortal>
+                 </DropdownMenuSub>
                  {/* Add more export options here if needed (e.g., TXT, DOC - would require different implementation) */}
             </DropdownMenuContent>
         </DropdownMenu>
@@ -722,13 +760,3 @@ if (typeof window !== 'undefined') {
     styleSheet.innerText = animationStyles;
   }
 }
-
-// Preload the font if possible - This is not used for PDF generation anymore,
-// but might be useful for UI styling if Patrick Hand is needed elsewhere.
-// if (typeof window !== 'undefined') {
-//   const link = document.createElement('link');
-//   link.href = 'https://fonts.googleapis.com/css2?family=Patrick+Hand&display=swap';
-//   link.rel = 'stylesheet';
-//   document.head.appendChild(link);
-// }
-
