@@ -9,7 +9,7 @@ import {generateHomeworkText} from '@/ai/flows/generate-homework-text';
 import {suggestSearchTerms} from '@/ai/flows/suggest-search-terms';
 import {Badge} from '@/components/ui/badge';
 import {Card, CardContent} from '@/components/ui/card';
-import {Bot, User, Lightbulb, Book, Search, Loader2, Download, FileText, Image as ImageIcon} from 'lucide-react'; // Updated icons
+import {Bot, User, Lightbulb, Book, Search, Loader2, Download, FileText, Image as ImageIcon, NotebookPen} from 'lucide-react'; // Updated icons + NotebookPen
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -19,9 +19,10 @@ import {
 import { Button } from "@/components/ui/button";
 import html2canvas from 'html2canvas';
 import jsPDF from 'jspdf';
+import { format } from 'date-fns'; // For formatting date
 
 // Updated Avatars for the new theme
-const USER_AVATAR_URL = 'https://picsum.photos/seed/user_golden_v3/48/48'; // Unique user avatar
+const USER_AVATAR_URL = 'https://picsum.photos/seed/user_golden_v4/48/48'; // Unique user avatar
 const BOT_AVATAR_URL = 'https://picsum.photos/seed/bot_golden_v3/48/48'; // Unique bot avatar
 
 interface Message {
@@ -234,6 +235,96 @@ export default function Home() {
   };
 
   // --- Download/Share Functionality ---
+
+  const exportHandwrittenPdf = async () => {
+    if (messages.length === 0) {
+      console.warn('No messages to export.');
+      return;
+    }
+    setIsExporting(true);
+
+    // Combine messages into a single text block for the PDF
+    const fullChatText = messages
+      .map(message => {
+        const prefix = message.sender === 'user' ? 'You:' : 'Bot:';
+        // Clean up the text - remove formatting specifics if needed
+        let cleanText = message.text.replace(/#+\s?/g, ''); // Remove markdown headings
+        cleanText = cleanText.replace(/\*\*(.*?)\*\*/g, '$1'); // Remove bold markdown
+        cleanText = cleanText.replace(/-\s+/g, ''); // Remove bullet points
+        return `${prefix} ${cleanText}`;
+      })
+      .join('\n\n'); // Double newline between messages
+
+    try {
+      const pdf = new jsPDF({
+        orientation: 'portrait',
+        unit: 'mm',
+        format: 'a4',
+      });
+
+      // Add Google Font - Patrick Hand (ensure this font is available or hosted)
+      // Note: Embedding fonts directly in jsPDF can be complex and might require
+      // font files (.ttf) and conversion. This is a basic attempt.
+      // If 'Patrick Hand' isn't standard, this might fallback or fail.
+      // For reliable embedding, consider using a library like pdf-lib or server-side generation.
+       try {
+           pdf.addFont('https://fonts.gstatic.com/s/patrickhand/v19/LDI1apSQOAYtSuYWp8ZhfYeMWcj-_w.ttf', 'PatrickHand', 'normal');
+           pdf.setFont('PatrickHand');
+       } catch (fontError) {
+           console.warn("Could not load/embed 'Patrick Hand' font. Falling back to default.", fontError);
+           // Fallback to a standard cursive or default font if embedding fails
+           // pdf.setFont('cursive'); // Or pdf.setFont('times', 'normal');
+       }
+
+
+      // --- A4 Layout ---
+      const pageWidth = pdf.internal.pageSize.getWidth(); // Approx 210mm
+      const pageHeight = pdf.internal.pageSize.getHeight(); // Approx 297mm
+      const margin = 15; // mm
+      const maxLineWidth = pageWidth - margin * 2;
+      const lineHeight = 7; // Adjust for handwriting style font size
+      const fontSize = 14; // Adjust font size for handwriting style
+
+      pdf.setFontSize(fontSize);
+
+      // --- Header ---
+      const heading = "Homework Notes"; // Example Heading
+      const dateStr = format(new Date(), 'MMMM d, yyyy');
+      pdf.setFontSize(18); // Larger for heading
+      pdf.text(heading, margin, margin + 5);
+      pdf.setFontSize(10); // Smaller for date
+      pdf.text(dateStr, pageWidth - margin - pdf.getTextWidth(dateStr), margin + 5);
+      pdf.setFontSize(fontSize); // Reset to main text size
+
+      // --- Content ---
+      let y = margin + 25; // Start position for text below header
+
+      // Split text into lines that fit the width
+      const lines = pdf.splitTextToSize(fullChatText, maxLineWidth);
+
+      lines.forEach((line: string) => {
+        if (y + lineHeight > pageHeight - margin) {
+          pdf.addPage();
+          y = margin; // Reset Y for new page
+          // Re-add header/date on new page? Optional.
+        }
+        pdf.text(line, margin, y);
+        y += lineHeight; // Move to the next line
+      });
+
+      // --- Save PDF ---
+      const timestamp = new Date().toISOString().replace(/[:.]/g, '-');
+      const filename = `homework-helper-handwritten-${timestamp}.pdf`;
+      pdf.save(filename);
+
+    } catch (error) {
+      console.error("Error exporting handwritten PDF:", error);
+       alert(`Failed to export handwritten PDF: ${error instanceof Error ? error.message : 'Unknown error'}`);
+    } finally {
+      setIsExporting(false);
+    }
+  };
+
   const exportChat = async (format: 'pdf' | 'png') => {
     if (!chatContainerRef.current || messages.length === 0 || typeof window === 'undefined') {
        console.warn('Chat container not found, no messages, or not in browser environment.');
@@ -337,9 +428,11 @@ export default function Home() {
     } catch (error) {
         console.error("Error exporting chat:", error);
         // Ensure original styles are restored even on error
-        elementToCapture.style.overflow = originalStyle.overflow;
-        elementToCapture.style.height = originalStyle.height;
-        elementToCapture.style.maxHeight = originalStyle.maxHeight;
+        if(elementToCapture) { // Check if element still exists
+            elementToCapture.style.overflow = originalStyle.overflow;
+            elementToCapture.style.height = originalStyle.height;
+            elementToCapture.style.maxHeight = originalStyle.maxHeight;
+        }
         // Optionally show an error message to the user
          alert(`Failed to export chat: ${error instanceof Error ? error.message : 'Unknown error'}`);
     } finally {
@@ -381,7 +474,7 @@ export default function Home() {
             </Button>
             </DropdownMenuTrigger>
             <DropdownMenuContent align="end" className="bg-amber-900 border-amber-700 text-amber-100 shadow-lg">
-                <DropdownMenuItem
+                 <DropdownMenuItem
                     onClick={() => exportChat('pdf')}
                     disabled={isExporting}
                     className="hover:bg-amber-800 focus:bg-amber-800 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
@@ -396,6 +489,14 @@ export default function Home() {
                 >
                     <ImageIcon className="mr-2 h-4 w-4" />
                     <span>Export as PNG</span>
+                </DropdownMenuItem>
+                <DropdownMenuItem
+                    onClick={exportHandwrittenPdf} // Add the new export option
+                    disabled={isExporting || messages.length === 0}
+                    className="hover:bg-amber-800 focus:bg-amber-800 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
+                >
+                    <NotebookPen className="mr-2 h-4 w-4" /> {/* New Icon */}
+                    <span>Export Handwritten PDF</span>
                 </DropdownMenuItem>
                  {/* Add more export options here if needed (e.g., TXT, DOC - would require different implementation) */}
             </DropdownMenuContent>
@@ -543,4 +644,12 @@ if (typeof window !== 'undefined') {
   if (styleSheet.innerText !== animationStyles) {
     styleSheet.innerText = animationStyles;
   }
+}
+
+// Preload the font if possible
+if (typeof window !== 'undefined') {
+  const link = document.createElement('link');
+  link.href = 'https://fonts.googleapis.com/css2?family=Patrick+Hand&display=swap';
+  link.rel = 'stylesheet';
+  document.head.appendChild(link);
 }
