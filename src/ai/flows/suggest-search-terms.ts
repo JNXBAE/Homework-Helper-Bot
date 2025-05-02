@@ -26,36 +26,13 @@ const SuggestSearchTermsOutputSchema = z.object({
 export type SuggestSearchTermsOutput = z.infer<typeof SuggestSearchTermsOutputSchema>;
 
 export async function suggestSearchTerms(input: SuggestSearchTermsInput): Promise<SuggestSearchTermsOutput | null> {
+  // Avoid calling the flow if chat history is empty or too short
+  if (!input.chatHistory || input.chatHistory.length === 0) {
+     return { suggestedSearchTerms: [] };
+  }
   return suggestSearchTermsFlow(input);
 }
 
-const prompt = ai.definePrompt({
-  name: 'suggestSearchTermsPrompt',
-  input: {
-    schema: z.object({
-      chatHistory: z
-        .array(z.string())
-        .describe('The past chat history of homework prompts.'),
-    }),
-  },
-  output: {
-    schema: z.object({
-      suggestedSearchTerms: z
-        .array(z.string())
-        .describe('The suggested search terms based on the chat history.'),
-    }),
-  },
-  prompt: `You are an AI assistant designed to suggest related search terms based on a student's past homework prompts.
-
-  Given the following chat history of homework prompts, suggest search terms that the student might find helpful for further research:
-
-  Chat History:
-  {{#each chatHistory}}
-  - {{{this}}}
-  {{/each}}
-
-  Suggested Search Terms:`,
-});
 
 // Retry mechanism with exponential backoff and specific error checking
 async function withRetry<T>(
@@ -80,10 +57,42 @@ async function withRetry<T>(
       return withRetry(fn, retries - 1, delay * 2); // Exponential backoff
     }
     console.error('Error during retry:', error);
-    return null; // Return null on final retry failure
+    return null; // Return null on final retry failure or unhandled error
   }
 }
 
+// Define the prompt first
+const prompt = ai.definePrompt({
+  name: 'suggestSearchTermsPrompt',
+  input: {
+    schema: z.object({
+      chatHistory: z
+        .array(z.string())
+        .describe('The past chat history of homework prompts.'),
+    }),
+  },
+  output: {
+    schema: z.object({
+      suggestedSearchTerms: z
+        .array(z.string())
+        .max(5) // Limit suggestions
+        .describe('Up to 5 relevant suggested search terms based on the chat history.'),
+    }),
+  },
+  prompt: `You are an AI assistant designed to suggest related search terms based on a student's past homework prompts.
+
+  Given the following chat history of homework prompts, suggest 3-5 concise search terms (1-3 words each) that the student might find helpful for further research. Focus on keywords and core concepts.
+
+  Chat History:
+  {{#each chatHistory}}
+  - {{{this}}}
+  {{/each}}
+
+  Suggested Search Terms:`,
+});
+
+
+// Define the flow after the prompt
 const suggestSearchTermsFlow = ai.defineFlow<
   typeof SuggestSearchTermsInputSchema,
   typeof SuggestSearchTermsOutputSchema
@@ -94,13 +103,28 @@ const suggestSearchTermsFlow = ai.defineFlow<
     outputSchema: SuggestSearchTermsOutputSchema,
   },
   async input => {
+     // Avoid calling the AI if chat history is empty or too short
+    if (!input.chatHistory || input.chatHistory.length === 0) {
+      return { suggestedSearchTerms: [] };
+    }
     try {
       // Wrap the prompt call with the retry mechanism
-      const {output} = await withRetry(() => prompt(input));
-      return output ? output : { suggestedSearchTerms: [] };
+      const result = await withRetry(() => prompt(input));
+
+       if (result && result.output) {
+         // Ensure the output format is correct, default to empty array if not
+         return {
+           suggestedSearchTerms: Array.isArray(result.output.suggestedSearchTerms)
+             ? result.output.suggestedSearchTerms.slice(0, 5) // Ensure limit
+             : [],
+         };
+      } else {
+        console.error('Failed to generate suggested search terms after retries or received null output.');
+        return { suggestedSearchTerms: [] }; // Return empty array on failure
+      }
     } catch (error) {
-      console.error('Error generating suggested search terms after multiple retries:', error);
-      // Return an empty array of suggestions in case of a persistent error
+      console.error('Unexpected error in suggestSearchTermsFlow:', error);
+      // Return an empty array of suggestions in case of any unexpected error
       return { suggestedSearchTerms: [] };
     }
   }
