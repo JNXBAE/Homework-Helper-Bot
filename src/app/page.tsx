@@ -21,7 +21,7 @@ import html2canvas from 'html2canvas';
 import jsPDF from 'jspdf';
 
 // Updated Avatars for the new theme
-const USER_AVATAR_URL = 'https://picsum.photos/seed/user_gold_theme/48/48'; // Unique user avatar
+const USER_AVATAR_URL = 'https://picsum.photos/seed/user_gold_theme_v2/48/48'; // Unique user avatar
 const BOT_AVATAR_URL = 'https://picsum.photos/seed/bot_gold_theme/48/48'; // Unique bot avatar
 
 interface Message {
@@ -41,7 +41,8 @@ const formatBotMessage = (text: string): React.ReactNode[] => {
     // Handle headings (lines starting with #)
     if (section.startsWith('# ')) {
       const headingText = section.substring(2);
-      return <h2 key={`heading-${index}`} className="text-lg font-semibold my-2 text-amber-300">{headingText}</h2>;
+      // Use a consistent heading level like h3 for semantic structure within the chat context
+      return <h3 key={`heading-${index}`} className="text-base font-semibold my-2 text-amber-300">{headingText}</h3>;
     }
     // Handle bold text enclosed in **
     const boldRegex = /\*\*(.*?)\*\*/g;
@@ -49,34 +50,41 @@ const formatBotMessage = (text: string): React.ReactNode[] => {
 
     const processPart = (part: string, isBold: boolean, partIndex: number) => {
        if (isBold) {
-        return <strong key={`bold-${index}-${partIndex}`} className="font-bold text-amber-100">{part}</strong>;
+        return <strong key={`bold-${index}-${partIndex}`} className="font-semibold text-amber-100">{part}</strong>;
       } else {
-        // Handle bullet points within non-bold parts
-        if (part.trim().startsWith('- ')) {
-          const listItems = part.split('\n').filter(item => item.trim().startsWith('- '));
+        // Handle bullet points (lines starting with -) within non-bold parts
+        const lines = part.split('\n').map(line => line.trim());
+        const listItems = lines.filter(line => line.startsWith('- '));
+
+        if (listItems.length > 0 && listItems.length === lines.filter(l => l.length > 0).length) {
+          // If all non-empty lines are list items, render as a list
           return (
-            <ul key={`list-${index}-${partIndex}`} className="list-disc list-inside my-1 space-y-1 pl-2 text-amber-50">
+            <ul key={`list-${index}-${partIndex}`} className="list-disc list-inside my-1 space-y-0.5 pl-2 text-amber-50">
               {listItems.map((item, itemIndex) => (
                 <li key={`list-item-${index}-${partIndex}-${itemIndex}`}>{item.substring(item.indexOf('- ') + 2)}</li>
               ))}
             </ul>
           );
         } else {
-           // Standard paragraph text
-           return <span key={`span-${index}-${partIndex}`}>{part}</span>;
+           // Standard paragraph text or mixed content - render line by line with breaks
+           // Filter out empty lines that might result from splitting
+           return part.split('\n').filter(line => line.trim().length > 0).map((line, lineIndex) => (
+             <span key={`span-line-${index}-${partIndex}-${lineIndex}`} className="block my-0.5">{line}</span>
+           ));
         }
       }
     };
 
     // Combine parts back into a paragraph or keep sections separate
-    const elements = parts.map((part, partIndex) => processPart(part, partIndex % 2 !== 0, partIndex));
+    const elements = parts.map((part, partIndex) => processPart(part, partIndex % 2 !== 0, partIndex)).flat(); // Use flat to handle arrays returned by line splitting
 
     // Check if the original section was just a list
      if (!section.startsWith('# ') && elements.length === 1 && typeof elements[0] !== 'string' && (elements[0] as React.ReactElement)?.type === 'ul') {
         return elements[0]; // Return the list directly
     } else if (!section.startsWith('# ')) {
         // Wrap combined elements in a paragraph, ensuring proper spacing
-        return <p key={`paragraph-${index}`} className="my-1 text-amber-50">{elements}</p>;
+        // Use prose class here for consistent styling if applicable, or simple div/p
+        return <div key={`paragraph-${index}`} className="my-1 text-amber-50">{elements}</div>;
     }
     // Return null for headings as they are handled above
     return null;
@@ -93,20 +101,20 @@ export default function Home() {
   const [suggestedTerms, setSuggestedTerms] = useState<string[]>([]);
   const [currentPrompt, setCurrentPrompt] = useState<string>('');
   const [isExporting, setIsExporting] = useState(false);
+  const scrollDummyRef = useRef<HTMLDivElement>(null); // Ref for the dummy div
 
   useEffect(() => {
     scrollToBottom();
   }, [messages]);
 
   const scrollToBottom = () => {
-    if (scrollAreaViewportRef.current) {
-      // Use scrollIntoView on a dummy element at the bottom for more reliable scrolling
-      const dummy = scrollAreaViewportRef.current.querySelector('#scroll-dummy');
-      dummy?.scrollIntoView({behavior: 'smooth'});
-    }
+    // Use the dummy div for scrolling
+    scrollDummyRef.current?.scrollIntoView({ behavior: 'smooth', block: 'end' });
   };
 
   const handleGenerateText = async (text: string) => {
+    if (text.trim().length === 0) return; // Prevent empty submissions
+
     const userMessage: Message = {
       id: `user-${Date.now()}`,
       text: text,
@@ -115,7 +123,7 @@ export default function Home() {
 
     setMessages(prevMessages => [...prevMessages, userMessage]);
     setIsLoading(true);
-    setCurrentPrompt('');
+    setCurrentPrompt(''); // Clear input field immediately
     setSuggestedTerms([]);
 
     try {
@@ -126,26 +134,26 @@ export default function Home() {
           id: `bot-${Date.now()}`,
           text: response.generatedText,
           sender: 'bot',
+          error: response.generatedText.startsWith('Sorry') || response.generatedText.startsWith('An unexpected error'),
         };
         setMessages(prevMessages => [...prevMessages, botMessage]);
 
-        // Only fetch suggestions AFTER the bot responds
-        // Avoid suggesting if the bot response was an error message
-        if (!response.generatedText.startsWith('Sorry') && !response.generatedText.startsWith('An unexpected error')) {
+        // Fetch suggestions only AFTER the bot responds successfully
+        if (!botMessage.error) {
           const chatHistory = [...messages, userMessage, botMessage]
-            .filter(m => !m.error && !m.text.startsWith('Sorry') && !m.text.startsWith('An unexpected error')) // Filter out error messages from history used for suggestions
+            .filter(m => !m.error) // Use only non-error messages for context
             .map(m => m.text);
 
           // Only fetch suggestions if history is meaningful
           if (chatHistory.length > 0) {
             const searchTermSuggestions = await suggestSearchTerms({
-              chatHistory: chatHistory,
+              chatHistory: chatHistory.slice(-5), // Limit history length for suggestions
             });
 
-            if (searchTermSuggestions) {
-              setSuggestedTerms(searchTermSuggestions.suggestedSearchTerms);
+            if (searchTermSuggestions && Array.isArray(searchTermSuggestions.suggestedSearchTerms)) {
+               setSuggestedTerms(searchTermSuggestions.suggestedSearchTerms.slice(0, 5)); // Ensure limit and array type
             } else {
-              console.warn('Failed to fetch suggestions.');
+              console.warn('Failed to fetch suggestions or received invalid format.');
               setSuggestedTerms([]);
             }
           } else {
@@ -155,11 +163,12 @@ export default function Home() {
            setSuggestedTerms([]); // Clear suggestions if bot response was error-like
         }
       } else {
+        // Handle cases where the flow returns null (e.g., after retries fail)
         setMessages(prevMessages => [
           ...prevMessages,
           {
             id: `error-generate-${Date.now()}`,
-            text: 'Failed to generate response. Please try again.',
+            text: 'Failed to generate response after retries. Please try again later.',
             sender: 'bot',
             error: true,
           },
@@ -172,7 +181,7 @@ export default function Home() {
         ...prevMessages,
         {
           id: `error-catch-${Date.now()}`,
-          text: error.message || 'An unexpected error occurred.',
+          text: `An unexpected error occurred: ${error.message || 'Unknown error'}`,
           sender: 'bot',
           error: true,
         },
@@ -188,21 +197,22 @@ export default function Home() {
     async (text: string) => {
       setCurrentPrompt(text);
 
-      // Fetch suggestions only if the user is typing and not loading
-      if (text.trim().length > 2 && !isLoading) {
+      // Debounced suggestions might be better here in a real app
+      // For now, fetch suggestions only if the user is typing, not loading, and input is long enough
+      if (text.trim().length > 3 && !isLoading) {
         try {
            const chatHistory = messages
-            .filter(m => !m.error && !m.text.startsWith('Sorry') && !m.text.startsWith('An unexpected error')) // Filter out errors
+            .filter(m => !m.error) // Filter out errors
             .map(m => m.text);
-          // Add current input to history for context only if history exists
-          const historyForSuggestions = chatHistory.length > 0 ? [...chatHistory, text] : [text];
+          // Add current input to history for context
+          const historyForSuggestions = [...chatHistory.slice(-4), text]; // Use recent history + current input
 
           const searchTermSuggestions = await suggestSearchTerms({
             chatHistory: historyForSuggestions,
           });
 
-          if (searchTermSuggestions) {
-            setSuggestedTerms(searchTermSuggestions.suggestedSearchTerms.slice(0, 5)); // Limit suggestions
+           if (searchTermSuggestions && Array.isArray(searchTermSuggestions.suggestedSearchTerms)) {
+            setSuggestedTerms(searchTermSuggestions.suggestedSearchTerms.slice(0, 5)); // Limit suggestions & check type
           } else {
             setSuggestedTerms([]);
           }
@@ -215,38 +225,71 @@ export default function Home() {
         setSuggestedTerms([]); // Clear suggestions if input is short or loading
       }
     },
-    [messages, isLoading]
+    [messages, isLoading] // Add messages and isLoading as dependencies
   );
 
   const handleSuggestionClick = (term: string) => {
-    setCurrentPrompt(term);
-    handleGenerateText(term);
+    setCurrentPrompt(term); // Set input field to suggestion
+    handleGenerateText(term); // Immediately trigger generation
   };
 
   // --- Download/Share Functionality ---
   const exportChat = async (format: 'pdf' | 'png') => {
-    if (!chatContainerRef.current || messages.length === 0) {
-      console.warn('No chat content to export.');
+    if (!chatContainerRef.current || messages.length === 0 || typeof window === 'undefined') {
+       console.warn('Chat container not found, no messages, or not in browser environment.');
       return;
     }
     setIsExporting(true);
 
-    // Temporarily adjust styles for capture if needed
-    const originalStyle = chatContainerRef.current.style.overflow;
-    chatContainerRef.current.style.overflow = 'visible'; // Ensure all content is rendered for capture
+    const elementToCapture = chatContainerRef.current;
+    const originalStyle = {
+        overflow: elementToCapture.style.overflow,
+        height: elementToCapture.style.height,
+        maxHeight: elementToCapture.style.maxHeight,
+    };
+
+    // Temporarily adjust styles for full capture
+    elementToCapture.style.overflow = 'visible';
+    elementToCapture.style.height = 'auto';
+    elementToCapture.style.maxHeight = 'none';
+
 
     try {
-        const canvas = await html2canvas(chatContainerRef.current, {
+        // Ensure background color is applied directly for capture consistency
+        const computedStyle = window.getComputedStyle(document.body);
+        const backgroundColor = computedStyle.backgroundColor || '#1c1917'; // Fallback to a dark color
+
+        const canvas = await html2canvas(elementToCapture, {
             scale: 2, // Increase scale for better resolution
             useCORS: true, // If using external images like avatars
-            backgroundColor: 'hsl(var(--card))', // Use card background for consistency
-            scrollX: 0, // Ensure we capture from the top-left
-            scrollY: -window.scrollY, // Adjust for current scroll position
-            windowWidth: chatContainerRef.current.scrollWidth,
-            windowHeight: chatContainerRef.current.scrollHeight
+            backgroundColor: backgroundColor, // Ensure capture has background
+            scrollX: 0,
+            scrollY: 0, // Capture from top
+            windowWidth: elementToCapture.scrollWidth,
+            windowHeight: elementToCapture.scrollHeight,
+            logging: true, // Enable logging for debugging
+            onclone: (clonedDoc) => {
+              // You might need to reapply some styles in the cloned document
+              // if they are lost during the cloning process.
+              const clonedChatContainer = clonedDoc.querySelector('[data-chat-container]');
+              if (clonedChatContainer instanceof HTMLElement) {
+                 clonedChatContainer.style.backgroundColor = backgroundColor;
+                 // Ensure prose styles are applied if needed
+                 clonedChatContainer.querySelectorAll('.prose').forEach(el => {
+                     if (el instanceof HTMLElement) {
+                         el.style.color = 'hsl(var(--foreground))'; // Reapply base text color if needed
+                     }
+                 });
+              }
+
+            }
         });
 
-        chatContainerRef.current.style.overflow = originalStyle; // Restore original style
+        // Restore original styles
+        elementToCapture.style.overflow = originalStyle.overflow;
+        elementToCapture.style.height = originalStyle.height;
+        elementToCapture.style.maxHeight = originalStyle.maxHeight;
+
 
         const imgData = canvas.toDataURL('image/png');
         const timestamp = new Date().toISOString().replace(/[:.]/g, '-');
@@ -256,19 +299,49 @@ export default function Home() {
             const link = document.createElement('a');
             link.download = `${filename}.png`;
             link.href = imgData;
+            document.body.appendChild(link); // Append to body for Firefox compatibility
             link.click();
+            document.body.removeChild(link); // Clean up
         } else if (format === 'pdf') {
-            const pdf = new jsPDF({
-                orientation: 'portrait',
-                unit: 'px',
-                format: [canvas.width, canvas.height] // Use canvas dimensions for PDF size
-            });
-            pdf.addImage(imgData, 'PNG', 0, 0, canvas.width, canvas.height);
-            pdf.save(`${filename}.pdf`);
+             const pdf = new jsPDF({
+                 orientation: canvas.width > canvas.height ? 'landscape' : 'portrait',
+                 unit: 'px',
+                 format: [canvas.width, canvas.height], // Use precise canvas dimensions
+                 hotfixes: ['px_scaling'], // Addresses potential scaling issues
+             });
+
+             const pdfWidth = pdf.internal.pageSize.getWidth();
+             const pdfHeight = pdf.internal.pageSize.getHeight();
+
+             // Check if canvas fits PDF page, otherwise scale down
+             let imgWidth = canvas.width;
+             let imgHeight = canvas.height;
+             const ratio = imgWidth / imgHeight;
+
+             if (imgWidth > pdfWidth) {
+                imgWidth = pdfWidth;
+                imgHeight = imgWidth / ratio;
+             }
+             if (imgHeight > pdfHeight) {
+                imgHeight = pdfHeight;
+                imgWidth = imgHeight * ratio;
+             }
+
+             // Center the image on the page (optional)
+             const x = (pdfWidth - imgWidth) / 2;
+             const y = (pdfHeight - imgHeight) / 2;
+
+             pdf.addImage(imgData, 'PNG', x, y, imgWidth, imgHeight);
+             pdf.save(`${filename}.pdf`);
         }
     } catch (error) {
         console.error("Error exporting chat:", error);
-        chatContainerRef.current.style.overflow = originalStyle; // Ensure style is restored on error
+        // Ensure original styles are restored even on error
+        elementToCapture.style.overflow = originalStyle.overflow;
+        elementToCapture.style.height = originalStyle.height;
+        elementToCapture.style.maxHeight = originalStyle.maxHeight;
+        // Optionally show an error message to the user
+         alert(`Failed to export chat: ${error instanceof Error ? error.message : 'Unknown error'}`);
     } finally {
       setIsExporting(false);
     }
@@ -287,7 +360,7 @@ export default function Home() {
 
   const userAvatar = (
     <Avatar className="border-2 border-amber-600 shadow-lg">
-      <AvatarImage src={USER_AVATAR_URL} alt="User Avatar" data-ai-hint="golden user silhouette" />
+      <AvatarImage src={USER_AVATAR_URL} alt="User Avatar" data-ai-hint="golden user head outline" />
       <AvatarFallback>
         <User className="h-5 w-5 text-amber-100" />
       </AvatarFallback>
@@ -295,39 +368,48 @@ export default function Home() {
   );
 
   return (
-    <div className="flex flex-col items-center justify-start min-h-screen py-8 bg-gradient-to-br from-amber-950 via-neutral-900 to-amber-950">
+    <div className="flex flex-col items-center justify-start min-h-screen py-8 bg-gradient-to-br from-amber-950 via-neutral-900 to-amber-950 text-foreground">
       <div className="flex justify-between items-center w-full max-w-3xl px-4 mb-6">
-        <h1 className="text-4xl font-bold text-amber-300 flex items-center gap-3">
-            <Lightbulb className="h-8 w-8 text-amber-300 animate-pulse" /> Homework Helper Bot
+        <h1 className="text-3xl sm:text-4xl font-bold text-amber-300 flex items-center gap-2 sm:gap-3">
+            <Lightbulb className="h-7 w-7 sm:h-8 sm:w-8 text-amber-300 animate-pulse" /> Homework Helper Bot
         </h1>
         <DropdownMenu>
             <DropdownMenuTrigger asChild>
-            <Button variant="outline" size="icon" className="bg-amber-800 border-amber-600 hover:bg-amber-700 text-amber-100" disabled={isLoading || isExporting || messages.length === 0}>
+            <Button variant="outline" size="icon" className="bg-amber-800 border-amber-600 hover:bg-amber-700 text-amber-100 disabled:opacity-60" disabled={isLoading || isExporting || messages.length === 0}>
                 {isExporting ? <Loader2 className="h-4 w-4 animate-spin" /> : <Download className="h-4 w-4" />}
                 <span className="sr-only">Download Chat</span>
             </Button>
             </DropdownMenuTrigger>
-            <DropdownMenuContent align="end" className="bg-amber-900 border-amber-700 text-amber-100">
-                <DropdownMenuItem onClick={() => exportChat('pdf')} className="hover:bg-amber-800 focus:bg-amber-800 cursor-pointer">
+            <DropdownMenuContent align="end" className="bg-amber-900 border-amber-700 text-amber-100 shadow-lg">
+                <DropdownMenuItem
+                    onClick={() => exportChat('pdf')}
+                    disabled={isExporting}
+                    className="hover:bg-amber-800 focus:bg-amber-800 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
+                >
                     <FileText className="mr-2 h-4 w-4" />
                     <span>Export as PDF</span>
                 </DropdownMenuItem>
-                <DropdownMenuItem onClick={() => exportChat('png')} className="hover:bg-amber-800 focus:bg-amber-800 cursor-pointer">
+                <DropdownMenuItem
+                    onClick={() => exportChat('png')}
+                    disabled={isExporting}
+                    className="hover:bg-amber-800 focus:bg-amber-800 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
+                >
                     <ImageIcon className="mr-2 h-4 w-4" />
                     <span>Export as PNG</span>
                 </DropdownMenuItem>
-                 {/* Add more export options here if needed (e.g., TXT, DOC) */}
+                 {/* Add more export options here if needed (e.g., TXT, DOC - would require different implementation) */}
             </DropdownMenuContent>
         </DropdownMenu>
       </div>
 
 
-      <div className="w-full max-w-3xl flex flex-col space-y-4 flex-grow px-4">
-        <Card className="rounded-xl shadow-2xl bg-gradient-to-b from-neutral-800 to-neutral-900 flex-grow flex flex-col overflow-hidden border border-amber-700/50">
+      <div className="w-full max-w-3xl flex flex-col space-y-4 flex-grow px-4 mb-4"> {/* Added mb-4 */}
+        <Card className="rounded-xl shadow-2xl bg-gradient-to-b from-neutral-800/80 to-neutral-900/90 backdrop-blur-sm flex-grow flex flex-col overflow-hidden border border-amber-700/50">
            <CardContent className="p-4 sm:p-6 flex-grow flex flex-col">
-             {/* Add ref to the scroll area's content parent */}
-             <ScrollArea className="flex-grow w-full rounded-md" viewportRef={scrollAreaViewportRef}>
-              <div ref={chatContainerRef} className="flex flex-col space-y-4 pr-2 pb-4"> {/* Add padding bottom and ref */}
+             {/* ScrollArea wraps the chat content */}
+             <ScrollArea className="flex-grow w-full rounded-md -mr-2" viewportRef={scrollAreaViewportRef}> {/* Negative margin to offset scrollbar */}
+               {/* Chat content container with ref and data attribute */}
+              <div ref={chatContainerRef} data-chat-container className="flex flex-col space-y-4 pr-2 pb-4"> {/* Added padding bottom and ref */}
                 {messages.map(message => (
                   <div
                     key={message.id}
@@ -337,20 +419,20 @@ export default function Home() {
                   >
                     {message.sender === 'bot' && botAvatar}
                     <div
-                      className={`rounded-lg p-3 text-sm shadow-md max-w-[85%] break-words transition-all duration-300 ease-in-out ${
+                      className={`rounded-lg p-3 text-sm shadow-md max-w-[85%] break-words transition-opacity duration-300 ease-in-out ${
                         message.sender === 'user'
                           ? 'bg-gradient-to-r from-amber-600 to-amber-500 text-amber-950 rounded-br-none animate-fade-in-right' // User message style
                           : message.error
-                            ? 'bg-red-800 text-red-100 border border-red-600 rounded-bl-none animate-fade-in-left' // Error message style
-                            : 'bg-neutral-700 text-amber-50 rounded-bl-none animate-fade-in-left' // Bot message style
+                            ? 'bg-gradient-to-r from-red-700 to-red-600 text-red-100 border border-red-500 rounded-bl-none animate-fade-in-left' // Error message style
+                            : 'bg-neutral-700/90 text-amber-50 rounded-bl-none animate-fade-in-left' // Bot message style
                       }`}
                     >
                       {message.sender === 'user' ? (
                         message.text
                       ) : message.error ? (
-                        message.text // Display error text directly
+                         <span className='font-medium'>{message.text}</span> // Display error text directly, maybe emphasize
                       ) : (
-                         // Enhanced bot message formatting
+                         // Use a container for formatted bot message for consistent styling
                          <div className="prose prose-sm text-inherit max-w-none">
                            {formatBotMessage(message.text)}
                          </div>
@@ -368,17 +450,17 @@ export default function Home() {
                     </div>
                   </div>
                 )}
-                 {/* Dummy div for reliable scrolling */}
-                 <div id="scroll-dummy" className="h-1"></div>
+                 {/* Dummy div for reliable scrolling - give it a ref */}
+                 <div ref={scrollDummyRef} className="h-1 w-1"></div>
               </div>
             </ScrollArea>
              {suggestedTerms.length > 0 && !isLoading && (
-              <div className="flex flex-wrap justify-start gap-2 pt-3 border-t border-amber-700/30">
+              <div className="flex flex-wrap justify-start gap-2 pt-3 mt-3 border-t border-amber-700/30"> {/* Added mt-3 */}
                 {suggestedTerms.map((term, index) => (
                   <Badge
                     key={index}
                     variant="outline"
-                    className="bg-amber-800/50 text-amber-100 border-amber-600/50 rounded-full px-3 py-1 text-xs font-medium cursor-pointer hover:bg-amber-700/60 transition-colors shadow-sm hover:shadow-md"
+                    className="bg-amber-800/60 text-amber-100 border-amber-600/60 rounded-full px-3 py-1 text-xs font-medium cursor-pointer hover:bg-amber-700/70 transition-colors shadow-sm hover:shadow-md"
                     onClick={() => handleSuggestionClick(term)}
                     aria-label={`Suggest search term: ${term}`}
                   >
@@ -397,38 +479,53 @@ export default function Home() {
           isLoading={isLoading}
         />
       </div>
-       <footer className="text-center text-amber-400/70 text-xs mt-6 pb-4 flex items-center gap-1.5">
+       <footer className="text-center text-amber-400/70 text-xs mt-auto pb-4 flex items-center gap-1.5"> {/* Use mt-auto */}
          <Book className="h-3 w-3" /> Homework Helper Bot - Powered by Genkit
        </footer>
     </div>
   );
 }
 
-// Simple fade-in animations (add to globals.css or keep inline if preferred)
+// Simple fade-in animations (can be moved to globals.css)
 const animationStyles = `
   @keyframes fade-in-left {
-    from { opacity: 0; transform: translateX(-10px); }
+    from { opacity: 0; transform: translateX(-8px); }
     to { opacity: 1; transform: translateX(0); }
   }
   @keyframes fade-in-right {
-    from { opacity: 0; transform: translateX(10px); }
+    from { opacity: 0; transform: translateX(8px); }
     to { opacity: 1; transform: translateX(0); }
   }
-  .animate-fade-in-left { animation: fade-in-left 0.3s ease-out forwards; }
-  .animate-fade-in-right { animation: fade-in-right 0.3s ease-out forwards; }
+  .animate-fade-in-left { animation: fade-in-left 0.4s ease-out forwards; }
+  .animate-fade-in-right { animation: fade-in-right 0.4s ease-out forwards; }
 
-  /* Ensure prose styles don't override chat bubble text color */
+  /* Prose adjustments within chat */
   .prose {
-    color: inherit; /* Inherit color from parent (.text-amber-50) */
+    color: inherit; /* Inherit from chat bubble */
   }
-  .prose h2, .prose h3, .prose h4 {
-    color: hsl(var(--accent)); /* Use accent color for headings */
+  .prose h3 { /* Target the h3 used in formatting */
+    color: hsl(var(--accent));
+    margin-top: 0.5em; /* Adjust spacing */
+    margin-bottom: 0.25em;
+    font-size: 1.05em; /* Slightly larger than base text */
   }
   .prose strong {
-     color: hsl(var(--foreground)); /* Use foreground for strong text */
+     color: hsl(var(--foreground));
+     font-weight: 600; /* Ensure sufficient weight */
   }
+   .prose ul {
+     padding-left: 1.25em; /* Adjust list indent */
+     margin-top: 0.25em;
+     margin-bottom: 0.5em;
+   }
    .prose ul > li::marker {
-     color: hsl(var(--accent)); /* Style list markers */
+     color: hsl(var(--accent));
+     font-weight: 600;
+   }
+   .prose p, .prose div > span { /* Target paragraphs and spans directly inside divs for line breaks */
+      margin-top: 0.2em;
+      margin-bottom: 0.2em;
+      line-height: 1.5;
    }
 
 `;
@@ -442,5 +539,8 @@ if (typeof window !== 'undefined') {
       styleSheet.type = "text/css";
       document.head.appendChild(styleSheet);
   }
-  styleSheet.innerText = animationStyles;
+   // Check if innerText needs updating (prevents appending duplicates on HMR)
+  if (styleSheet.innerText !== animationStyles) {
+    styleSheet.innerText = animationStyles;
+  }
 }
