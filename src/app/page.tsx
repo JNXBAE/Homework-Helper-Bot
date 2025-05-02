@@ -122,9 +122,9 @@ export default function Home() {
   }, [messages]);
 
   const scrollToBottom = () => {
-    // Use the dummy div for scrolling
-    scrollDummyRef.current?.scrollIntoView({ behavior: 'smooth', block: 'end' });
-  };
+     // Use the dummy div for scrolling
+     scrollDummyRef.current?.scrollIntoView({ behavior: 'smooth', block: 'end' });
+   };
 
   const handleGenerateText = async (text: string) => {
     if (text.trim().length === 0) return; // Prevent empty submissions
@@ -280,7 +280,6 @@ export default function Home() {
         format: 'a4',
       });
 
-      // --- Standard Font for Simplicity ---
       // Use selected standard font and style
       pdf.setFont(selectedStyle.font, selectedStyle.style);
 
@@ -306,9 +305,11 @@ export default function Home() {
       // Draw initial page layout (lines, margin)
       drawPageLayout(pdf, margin, pageHeight - margin, margin, leftMarginLineX, ruleSpacing);
 
-      // --- Header ---
+       // --- Header ---
        const subject = "Homework"; // Can be dynamic
-       const chapterTitle = "Chat Conversation"; // Can be dynamic
+       // Find the first user message to use as the title
+       const firstUserMessage = messages.find(m => m.sender === 'user' && !m.error);
+       const chapterTitle = firstUserMessage ? firstUserMessage.text.substring(0, 50) + (firstUserMessage.text.length > 50 ? '...' : '') : "Chat Conversation"; // Use first prompt as title (truncated)
        const dateStr = format(new Date(), 'MMMM d, yyyy');
 
        // Use a standard, readable font for the main header parts
@@ -324,9 +325,9 @@ export default function Home() {
        // Add title below subject/date - maybe use the selected style here?
        pdf.setFont(selectedStyle.font, selectedStyle.style); // Apply selected style to title
        pdf.setFontSize(fontSize); // Reset to base font size
+       pdf.setTextColor(0, 0, 0); // Black ink for title
        pdf.text(`Title: ${chapterTitle}`, contentMargin, y + 15);
        pdf.setFont(selectedStyle.font, selectedStyle.style); // Ensure selected style is active
-
 
       // --- Content ---
       y = margin + 25; // Adjust start Y after header content
@@ -348,8 +349,8 @@ export default function Home() {
         // Determine text color and font style based on sender (Q&A style)
         if (message.sender === 'user') {
           pdf.setTextColor(0, 0, 0); // Black ink for user (questions)
-          // Keep user questions in the selected style, maybe make it slightly bolder if not already bold
-          pdf.setFont(selectedStyle.font, selectedStyle.style === 'bold' ? 'bold' : selectedStyle.style);
+          // Use a slightly bolder style for questions if available, otherwise the selected style
+          pdf.setFont(selectedStyle.font, selectedStyle.style === 'bold' ? 'bold' : 'bold'); // Force bold for user
         } else {
           pdf.setTextColor(0, 0, 200); // Blue ink for bot (answers)
           // Keep bot answers in the selected style
@@ -363,10 +364,10 @@ export default function Home() {
           if (y + lineHeight > pageHeight - margin) {
             pdf.addPage();
             currentPage++;
-            y = margin + 10; // Reset Y for new page (leave space for header repeat)
+            y = margin + 10; // Reset Y for new page (leave space for potential header repeat)
              // Redraw layout on new page
              drawPageLayout(pdf, margin, pageHeight - margin, margin, leftMarginLineX, ruleSpacing);
-             // Optional: Repeat header/footer on new pages
+             // Optional: Repeat header/footer on new pages (e.g., just page number)
              // Add page number at the bottom
              pdf.setFont('helvetica', 'normal'); // Use standard font for page number
              pdf.setFontSize(subHeaderFontSize);
@@ -378,6 +379,12 @@ export default function Home() {
               // Reapply selected font after adding page/elements
               pdf.setFont(selectedStyle.font, selectedStyle.style);
               pdf.setFontSize(fontSize);
+              // Reapply correct color based on last sender
+              if (message.sender === 'user') {
+                 pdf.setTextColor(0, 0, 0);
+              } else {
+                 pdf.setTextColor(0, 0, 200);
+              }
           }
           pdf.text(line, contentMargin, y); // Use content margin
           y += lineHeight; // Move to the next line position
@@ -389,13 +396,14 @@ export default function Home() {
          pdf.setFont(selectedStyle.font, selectedStyle.style);
       }
 
-      // Add page number to the first page footer
-      pdf.setFont('helvetica', 'normal');
-      pdf.setFontSize(subHeaderFontSize);
-      pdf.setTextColor(150, 150, 150);
-      const pageNumText = `Page 1`;
-      pdf.text(pageNumText, pageWidth / 2 - pdf.getTextWidth(pageNumText) / 2, pageHeight - margin + 5);
-
+      // Add page number to the first page footer (if only one page)
+       if (currentPage === 1) {
+         pdf.setFont('helvetica', 'normal');
+         pdf.setFontSize(subHeaderFontSize);
+         pdf.setTextColor(150, 150, 150);
+         const pageNumText = `Page 1`;
+         pdf.text(pageNumText, pageWidth / 2 - pdf.getTextWidth(pageNumText) / 2, pageHeight - margin + 5);
+       }
 
       // Reset text color after loop
       pdf.setTextColor(0, 0, 0);
