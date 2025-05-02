@@ -21,8 +21,8 @@ import html2canvas from 'html2canvas';
 import jsPDF from 'jspdf';
 
 // Updated Avatars for the new theme
-const USER_AVATAR_URL = 'https://picsum.photos/seed/user_gold_theme_v2/48/48'; // Unique user avatar
-const BOT_AVATAR_URL = 'https://picsum.photos/seed/bot_gold_theme/48/48'; // Unique bot avatar
+const USER_AVATAR_URL = 'https://picsum.photos/seed/user_golden_v3/48/48'; // Unique user avatar
+const BOT_AVATAR_URL = 'https://picsum.photos/seed/bot_golden_v3/48/48'; // Unique bot avatar
 
 interface Message {
   id: string;
@@ -360,7 +360,7 @@ export default function Home() {
 
   const userAvatar = (
     <Avatar className="border-2 border-amber-600 shadow-lg">
-      <AvatarImage src={USER_AVATAR_URL} alt="User Avatar" data-ai-hint="golden user head outline" />
+      <AvatarImage src={USER_AVATAR_URL} alt="User Avatar" data-ai-hint="golden user outline" />
       <AvatarFallback>
         <User className="h-5 w-5 text-amber-100" />
       </AvatarFallback>
@@ -479,8 +479,8 @@ export default function Home() {
           isLoading={isLoading}
         />
       </div>
-       <footer className="text-center text-amber-400/70 text-xs mt-auto pb-4 flex items-center gap-1.5"> {/* Use mt-auto */}
-         <Book className="h-3 w-3" /> Homework Helper Bot - Powered by Genkit
+       <footer className="text-center text-amber-400/70 text-xs mt-auto pb-4 flex items-center gap-1.5 justify-center"> {/* Added justify-center */}
+         <Book className="h-3 w-3" /> Developed by MJ (Mohamed Jubair K)
        </footer>
     </div>
   );
