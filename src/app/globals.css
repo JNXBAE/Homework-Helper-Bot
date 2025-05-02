@@ -1,83 +1,97 @@
+
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
 
 body {
   font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; /* Modern sans-serif font */
-  background: linear-gradient(to bottom, hsl(210, 30%, 20%), hsl(220, 40%, 10%)); /* Deep blue/gray gradient */
+  background: linear-gradient(to bottom, hsl(var(--background)), hsl(var(--background) / 0.9)); /* Use CSS var for background */
 }
 
 @layer base {
   :root {
-    --background: 220 40% 10%; /* Dark blue/gray */
-    --foreground: 210 20% 95%; /* Very light gray */
-    --card: 215 35% 15%; /* Slightly lighter dark blue */
-    --card-foreground: 210 20% 95%; /* Very light gray */
-    --popover: 215 35% 15%; /* Slightly lighter dark blue */
-    --popover-foreground: 210 20% 95%; /* Very light gray */
-    --primary: 180 60% 45%; /* Teal */
-    --primary-foreground: 210 20% 98%; /* Almost white */
-    --secondary: 200 50% 30%; /* Medium blue */
-    --secondary-foreground: 210 20% 98%; /* Almost white */
-    --muted: 210 30% 25%; /* Muted blue/gray */
-    --muted-foreground: 210 20% 70%; /* Medium light gray */
-    --accent: 190 70% 60%; /* Bright cyan/turquoise */
-    --accent-foreground: 220 40% 10%; /* Dark blue/gray */
+    /* Golden Dark Theme */
+    --background: 45 50% 5%; /* Very dark desaturated brown/gold */
+    --foreground: 45 60% 90%; /* Light beige/gold */
+
+    --card: 40 40% 10%; /* Darker brown for cards */
+    --card-foreground: 45 60% 90%; /* Light beige/gold */
+
+    --popover: 40 40% 8%; /* Slightly lighter dark brown for popovers */
+    --popover-foreground: 45 60% 90%; /* Light beige/gold */
+
+    --primary: 45 70% 50%; /* Medium gold */
+    --primary-foreground: 40 90% 5%; /* Very dark brown for text on primary */
+
+    --secondary: 35 30% 25%; /* Muted dark brown */
+    --secondary-foreground: 45 50% 85%; /* Lighter muted beige */
+
+    --muted: 40 25% 15%; /* Darker muted brown */
+    --muted-foreground: 45 40% 65%; /* Medium muted beige */
+
+    --accent: 50 80% 60%; /* Brighter gold for accents */
+    --accent-foreground: 40 90% 5%; /* Very dark brown for text on accent */
+
     --destructive: 0 60% 50%; /* Soft red (kept for errors) */
     --destructive-foreground: 0 0% 100%; /* White */
-    --border: 210 30% 30%; /* Medium blue/gray */
-    --input: 210 30% 30%; /* Medium blue/gray */
-    --ring: 180 60% 45%; /* Teal */
-    --chart-1: 180 70% 50%; /* Teal variations */
-    --chart-2: 200 65% 55%;
-    --chart-3: 220 60% 60%;
-    --chart-4: 190 75% 65%;
-    --chart-5: 170 60% 50%;
+
+    --border: 40 30% 30%; /* Muted gold/brown border */
+    --input: 40 30% 20%; /* Dark brown input background */
+    --ring: 45 70% 55%; /* Ring color matching primary */
+
+    --chart-1: 45 70% 50%; /* Gold variations */
+    --chart-2: 50 65% 55%;
+    --chart-3: 40 60% 60%;
+    --chart-4: 55 75% 65%;
+    --chart-5: 35 60% 50%;
+
     --radius: 0.5rem; /* Slightly less rounded */
-    --sidebar-background: 220 40% 10%; /* Dark blue/gray */
-    --sidebar-foreground: 210 20% 95%; /* Very light gray */
-    --sidebar-primary: 180 60% 45%; /* Teal */
-    --sidebar-primary-foreground: 210 20% 98%; /* Almost white */
-    --sidebar-accent: 200 50% 30%; /* Medium blue */
-    --sidebar-accent-foreground: 210 20% 98%; /* Almost white */
-    --sidebar-border: 210 30% 30%; /* Medium blue/gray */
-    --sidebar-ring: 180 60% 45%; /* Teal */
+
+    /* Keep sidebar consistent with main theme for now */
+    --sidebar-background: 45 50% 5%;
+    --sidebar-foreground: 45 60% 90%;
+    --sidebar-primary: 45 70% 50%;
+    --sidebar-primary-foreground: 40 90% 5%;
+    --sidebar-accent: 50 80% 60%;
+    --sidebar-accent-foreground: 40 90% 5%;
+    --sidebar-border: 40 30% 30%;
+    --sidebar-ring: 45 70% 55%;
   }
 
-  /* Keep dark mode consistent for now, can be adjusted later if needed */
+  /* Dark mode is the default, so no need for .dark class overrides */
   .dark {
-     --background: 220 40% 10%;
-    --foreground: 210 20% 95%;
-    --card: 215 35% 15%;
-    --card-foreground: 210 20% 95%;
-    --popover: 215 35% 15%;
-    --popover-foreground: 210 20% 95%;
-    --primary: 180 60% 45%;
-    --primary-foreground: 210 20% 98%;
-    --secondary: 200 50% 30%;
-    --secondary-foreground: 210 20% 98%;
-    --muted: 210 30% 25%;
-    --muted-foreground: 210 20% 70%;
-    --accent: 190 70% 60%;
-    --accent-foreground: 220 40% 10%;
+    --background: 45 50% 5%;
+    --foreground: 45 60% 90%;
+    --card: 40 40% 10%;
+    --card-foreground: 45 60% 90%;
+    --popover: 40 40% 8%;
+    --popover-foreground: 45 60% 90%;
+    --primary: 45 70% 50%;
+    --primary-foreground: 40 90% 5%;
+    --secondary: 35 30% 25%;
+    --secondary-foreground: 45 50% 85%;
+    --muted: 40 25% 15%;
+    --muted-foreground: 45 40% 65%;
+    --accent: 50 80% 60%;
+    --accent-foreground: 40 90% 5%;
     --destructive: 0 60% 50%;
     --destructive-foreground: 0 0% 100%;
-    --border: 210 30% 30%;
-    --input: 210 30% 30%;
-    --ring: 180 60% 45%;
-    --chart-1: 180 70% 50%;
-    --chart-2: 200 65% 55%;
-    --chart-3: 220 60% 60%;
-    --chart-4: 190 75% 65%;
-    --chart-5: 170 60% 50%;
-     --sidebar-background: 220 40% 10%;
-    --sidebar-foreground: 210 20% 95%;
-    --sidebar-primary: 180 60% 45%;
-    --sidebar-primary-foreground: 210 20% 98%;
-    --sidebar-accent: 200 50% 30%;
-    --sidebar-accent-foreground: 210 20% 98%;
-    --sidebar-border: 210 30% 30%;
-    --sidebar-ring: 180 60% 45%;
+    --border: 40 30% 30%;
+    --input: 40 30% 20%;
+    --ring: 45 70% 55%;
+    --chart-1: 45 70% 50%;
+    --chart-2: 50 65% 55%;
+    --chart-3: 40 60% 60%;
+    --chart-4: 55 75% 65%;
+    --chart-5: 35 60% 50%;
+    --sidebar-background: 45 50% 5%;
+    --sidebar-foreground: 45 60% 90%;
+    --sidebar-primary: 45 70% 50%;
+    --sidebar-primary-foreground: 40 90% 5%;
+    --sidebar-accent: 50 80% 60%;
+    --sidebar-accent-foreground: 40 90% 5%;
+    --sidebar-border: 40 30% 30%;
+    --sidebar-ring: 45 70% 55%;
   }
 }
 
@@ -88,30 +102,87 @@ body {
   body {
     @apply bg-background text-foreground;
   }
+
+  /* Basic prose styling for bot messages */
+  .prose {
+    @apply text-sm max-w-none; /* Reset max-width for chat bubbles */
+    color: inherit; /* Inherit color from parent */
+  }
+
+  .prose h2,
+  .prose h3,
+  .prose h4,
+  .prose h5,
+  .prose h6 {
+     @apply font-semibold my-2;
+     color: hsl(var(--accent)); /* Use accent for headings */
+  }
+   .prose h2 { @apply text-lg; }
+   .prose h3 { @apply text-base; }
+
+
+  .prose p {
+    @apply my-1 leading-relaxed; /* Adjust paragraph spacing */
+  }
+
+  .prose strong {
+     font-weight: 600;
+     color: hsl(var(--foreground)); /* Slightly brighter for emphasis */
+  }
+
+  .prose ul,
+  .prose ol {
+    @apply my-1 pl-4 space-y-1;
+  }
+
+  .prose ul {
+    @apply list-disc;
+  }
+   .prose ol {
+    @apply list-decimal;
+  }
+
+  .prose li {
+     @apply my-0; /* Reset default li margin */
+  }
+  .prose ul > li::marker,
+  .prose ol > li::marker {
+    color: hsl(var(--accent)); /* Accent color for markers */
+    font-weight: 600;
+  }
+
+  /* Ensure links within prose inherit color correctly */
+  .prose a {
+    color: hsl(var(--primary));
+    @apply underline hover:no-underline;
+  }
+
+   /* Remove code block default background/padding */
+   .prose pre {
+      @apply bg-transparent p-0 my-1 overflow-x-auto;
+   }
+   .prose code {
+      @apply text-xs rounded px-1 py-0.5 font-mono;
+       background-color: hsla(var(--muted), 0.5); /* Subtle background for inline code */
+       color: hsl(var(--muted-foreground));
+   }
+   .prose code::before, .prose code::after {
+       content: none; /* Remove default quotes around code */
+   }
+   .prose pre code {
+      @apply block whitespace-pre bg-transparent p-0; /* Style code blocks */
+      color: inherit; /* Inherit text color in code blocks */
+   }
+
+
 }
 
 /* Optional: Add subtle shadows or effects suitable for the new theme */
 .text-primary-foreground,
 .text-secondary-foreground {
-  /* box-shadow: 0 1px 3px hsla(var(--primary), 0.3); */ /* Subtle shadow using primary color */
+  /* text-shadow: 0 1px 1px hsla(var(--primary), 0.3); */ /* Optional subtle shadow */
 }
 
-h2 {
-  font-weight: 600; /* Slightly bolder headings */
-  margin-bottom: 0.5rem;
-  color: hsl(var(--primary)); /* Teal heading color */
-}
-
-ul {
-  list-style-type: disc;
-  margin-left: 1.5rem;
-  margin-bottom: 0.5rem;
-}
-
-p {
-  margin-bottom: 0.5rem;
-  line-height: 1.6; /* Improve paragraph readability */
-}
 
 /* Style for suggested terms */
 .bg-accent {
