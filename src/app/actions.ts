@@ -6,6 +6,7 @@ import { GoogleGenerativeAIError } from '@google/generative-ai';
 // Removed incorrect import: import { streamText } from 'genkit/ai';
 import { ai } from '@/ai/ai-instance'; // Import the configured ai instance
 import type { GenerateHomeworkTextInput } from '@/ai/flows/generate-homework-text'; // Import input type
+import type { MessageData } from 'genkit'; // Import MessageData type
 
 // Helper to transform Genkit stream chunk to string (adapt based on actual chunk structure)
 function transformChunkToString(chunk: any): string | null {
@@ -13,6 +14,10 @@ function transformChunkToString(chunk: any): string | null {
    // Check common properties like text, content, output etc.
    if (typeof chunk?.output === 'string') {
        return chunk.output;
+   }
+   // Check for the standard Genkit 1.x streaming structure
+   if (chunk?.content?.[0]?.text) {
+       return chunk.content[0].text;
    }
    if (Array.isArray(chunk?.output?.content) && chunk.output.content[0]?.text) {
      return chunk.output.content[0].text;
@@ -34,22 +39,28 @@ export async function streamHomeworkTextAction(
   }
 
   try {
-     // Use ai.generateStream with the imported prompt object
-     // Note: This bypasses the flow's retry logic for simplicity in streaming.
-     // A more robust solution might involve a custom streaming flow or handling retries client-side/wrapper.
+     // Manually construct the prompt string from the template
+     // This avoids potential issues with how Genkit internally handles prompt objects in streaming
+     const promptTemplate = `You are an expert homework assistant. Generate text based on the prompt entered by the user. Format the response using headings (prefixed with '# '), bullet points (prefixed with '- '), and short sentences. Break down answers into steps with clear structure and examples where applicable. Use visual spacing and bold important words for readability. Do not include commas in the response.
 
-     const promptInput: GenerateHomeworkTextInput = { prompt: promptText };
+Prompt: {{{prompt}}}`;
+     const fullPromptText = promptTemplate.replace('{{{prompt}}}', promptText); // Simple replacement
 
-     // Use ai.generateStream instead of streamText
+     // Construct the messages array manually
+     const messages: MessageData[] = [
+       {
+         role: 'user',
+         content: [{ text: fullPromptText }], // Ensure content is [{ text: "..." }]
+       },
+     ];
+
+
+     // Use ai.generateStream with manually constructed messages
      const {stream, response} = ai.generateStream({
-       prompt: generateHomeworkTextPrompt, // Pass the defined prompt object
-       input: promptInput, // Pass the input matching the prompt's input schema
-       // Model and config are usually part of the prompt definition,
-       // but can be overridden here if needed:
-       // model: generateHomeworkTextPrompt.model,
-       // config: generateHomeworkTextPrompt.config,
-       // Streaming doesn't typically use the output schema directly for guidance during generation,
-       // but the prompt's instructions guide the model.
+        // @ts-ignore - Ensure the model name from the prompt object is valid and passed correctly
+        model: ai.getModel(generateHomeworkTextPrompt.model!), // Get model from prompt definition
+        messages: messages, // Pass the constructed messages array
+        config: generateHomeworkTextPrompt.config, // Get config from prompt definition
      });
 
 
@@ -58,10 +69,11 @@ export async function streamHomeworkTextAction(
         async start(controller) {
             const encoder = new TextEncoder();
             try {
+                // Iterate over the stream using Genkit's syntax
                 for await (const chunk of stream) {
                     // Transform the chunk to string based on its structure
                     const textContent = transformChunkToString(chunk);
-                    if (textContent) {
+                    if (textContent !== null) { // Check for null before enqueueing
                        controller.enqueue(textContent);
                     }
                 }
@@ -92,12 +104,23 @@ export async function streamHomeworkTextAction(
         // Try to extract retry delay if available in the error details (structure might vary)
         let retryDelayMessage = '';
         try {
-            const errorDetails = JSON.parse(error.message.substring(error.message.indexOf('[') + 1, error.message.lastIndexOf(']')));
-            const retryInfo = errorDetails.find((d: any) => d['@type'] === 'type.googleapis.com/google.rpc.RetryInfo');
-            if (retryInfo?.retryDelay) {
-                retryDelayMessage = ` Please try again in ${retryInfo.retryDelay}.`;
+            // Extracting details might require adapting based on actual error structure string
+            const detailsMatch = error.message.match(/(\{.+\})/);
+            if (detailsMatch && detailsMatch[1]) {
+                const errorDetails = JSON.parse(detailsMatch[1]); // Parse the JSON part
+                 // Navigate through potential structures to find retryDelay
+                const retryInfo = errorDetails?.error?.details?.find((d: any) => d['@type'] === 'type.googleapis.com/google.rpc.RetryInfo');
+                 if (retryInfo?.retryDelay?.seconds) {
+                    retryDelayMessage = ` Please try again in ${retryInfo.retryDelay.seconds}s.`;
+                 } else if (error.message.includes('retryDelay')) { // Fallback regex search in message
+                    const delayMatch = error.message.match(/retryDelay":"(\d+s)"/);
+                     if (delayMatch && delayMatch[1]) {
+                         retryDelayMessage = ` Please try again in ${delayMatch[1]}.`;
+                     }
+                 }
             }
-        } catch (e) { /* Ignore parsing errors */ }
+
+        } catch (e) { console.warn("Could not parse retry delay from error:", e); }
 
        throw new Error(`Rate limit exceeded.${retryDelayMessage} Please check your plan and billing details.`);
     }
@@ -105,6 +128,13 @@ export async function streamHomeworkTextAction(
     if (error instanceof Error && (error.message.includes('Failed to fetch') || error.message.includes('NetworkError'))) {
          throw new Error('Network error: Unable to connect to the AI service. Please check your connection.');
      }
+
+     // Handle specific Genkit schema validation errors
+     if (error instanceof Error && error.name === 'GenkitError' && error.message.includes('INVALID_ARGUMENT') && error.message.includes('Schema validation failed')) {
+        console.error("Genkit Schema Validation Error:", error.message);
+        throw new Error(`AI request failed due to invalid data format. Details: ${error.message}`);
+     }
+
      // General error handling
      if (error instanceof Error) {
        throw new Error(`Failed to start streaming response: ${error.message}`);
