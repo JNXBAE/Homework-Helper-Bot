@@ -5,7 +5,8 @@ import {useState, useEffect, useRef, useCallback} from 'react';
 import {PromptInput} from '@/components/prompt-input';
 import {Avatar, AvatarFallback, AvatarImage} from '@/components/ui/avatar';
 import {ScrollArea} from '@/components/ui/scroll-area';
-import {generateHomeworkText} from '@/ai/flows/generate-homework-text';
+// Import the streaming action instead of the non-streaming flow
+import { streamHomeworkTextAction } from '@/app/actions';
 import {suggestSearchTerms} from '@/ai/flows/suggest-search-terms';
 import {Badge} from '@/components/ui/badge';
 import {Card, CardContent} from '@/components/ui/card';
@@ -26,7 +27,7 @@ import jsPDF from 'jspdf';
 import { format } from 'date-fns'; // For formatting date
 
 // Updated Avatars for the new theme
-const USER_AVATAR_URL = 'https://picsum.photos/seed/user_golden_v4/48/48'; // Unique user avatar
+const USER_AVATAR_URL = 'https://picsum.photos/seed/user_gold_person_v1/48/48'; // Unique user avatar
 const BOT_AVATAR_URL = 'https://picsum.photos/seed/bot_golden_v3/48/48'; // Unique bot avatar
 
 interface Message {
@@ -34,6 +35,7 @@ interface Message {
   text: string;
   sender: 'user' | 'bot';
   error?: boolean;
+  isStreaming?: boolean; // Flag to indicate streaming in progress
 }
 
 // Define handwriting styles using standard jsPDF fonts
@@ -119,15 +121,15 @@ export default function Home() {
 
   useEffect(() => {
     scrollToBottom();
-  }, [messages]);
+  }, [messages]); // Trigger scroll on any message change
 
   const scrollToBottom = () => {
      // Use the dummy div for scrolling
      scrollDummyRef.current?.scrollIntoView({ behavior: 'smooth', block: 'end' });
    };
 
-  const handleGenerateText = async (text: string) => {
-    if (text.trim().length === 0) return; // Prevent empty submissions
+   const handleGenerateText = async (text: string) => {
+    if (text.trim().length === 0 || isLoading) return; // Prevent empty/concurrent submissions
 
     const userMessage: Message = {
       id: `user-${Date.now()}`,
@@ -140,71 +142,101 @@ export default function Home() {
     setCurrentPrompt(''); // Clear input field immediately
     setSuggestedTerms([]);
 
+    // Create an initial bot message placeholder for streaming
+    const botMessageId = `bot-${Date.now()}`;
+    const initialBotMessage: Message = {
+        id: botMessageId,
+        text: '', // Start empty
+        sender: 'bot',
+        isStreaming: true, // Mark as streaming
+    };
+    setMessages(prevMessages => [...prevMessages, initialBotMessage]);
+
     try {
-      const response = await generateHomeworkText({prompt: text});
+        const stream = await streamHomeworkTextAction(text);
+        const reader = stream.getReader();
+        const decoder = new TextDecoder();
+        let accumulatedText = '';
 
-      if (response) {
-        const botMessage: Message = {
-          id: `bot-${Date.now()}`,
-          text: response.generatedText,
-          sender: 'bot',
-          error: response.generatedText.startsWith('Sorry') || response.generatedText.startsWith('An unexpected error'),
-        };
-        setMessages(prevMessages => [...prevMessages, botMessage]);
+        // eslint-disable-next-line no-constant-condition
+        while (true) {
+            const { done, value } = await reader.read();
+            if (done) {
+                // Streaming finished successfully
+                setMessages(prevMessages =>
+                    prevMessages.map(msg =>
+                        msg.id === botMessageId ? { ...msg, text: accumulatedText, isStreaming: false } : msg
+                    )
+                );
+                setIsLoading(false); // Stop loading indicator after stream ends
 
-        // Fetch suggestions only AFTER the bot responds successfully
-        if (!botMessage.error) {
-          const chatHistory = [...messages, userMessage, botMessage]
-            .filter(m => !m.error) // Use only non-error messages for context
-            .map(m => m.text);
+                // --- Fetch suggestions AFTER successful streaming ---
+                 const finalBotMessage: Message = { id: botMessageId, text: accumulatedText, sender: 'bot' }; // Construct final message for history
+                 const chatHistory = [...messages.filter(m => m.id !== botMessageId), userMessage, finalBotMessage]
+                     .filter(m => !m.error)
+                     .map(m => m.text);
 
-          // Only fetch suggestions if history is meaningful
-          if (chatHistory.length > 0) {
-            const searchTermSuggestions = await suggestSearchTerms({
-              chatHistory: chatHistory.slice(-5), // Limit history length for suggestions
-            });
+                 if (chatHistory.length > 0) {
+                     fetchSuggestions(chatHistory); // Call suggestion fetching function
+                 } else {
+                      setSuggestedTerms([]);
+                 }
+                // --- End suggestion fetching ---
 
-            if (searchTermSuggestions && Array.isArray(searchTermSuggestions.suggestedSearchTerms)) {
+                break; // Exit the loop
+            }
+
+            // Decode chunk and append to accumulated text
+            const chunkText = decoder.decode(value, { stream: true });
+            accumulatedText += chunkText;
+
+            // Update the specific bot message in the state with the new text
+            setMessages(prevMessages =>
+                prevMessages.map(msg =>
+                    msg.id === botMessageId ? { ...msg, text: accumulatedText } : msg
+                )
+            );
+
+            // Scroll to bottom as content streams in
+             scrollToBottom();
+        }
+
+    } catch (error: any) {
+        console.error('Error streaming text:', error);
+        const errorMessage = error instanceof Error ? error.message : 'An unexpected error occurred during streaming.';
+        // Update the bot message to show the error
+        setMessages(prevMessages =>
+            prevMessages.map(msg =>
+                msg.id === botMessageId
+                    ? { ...msg, text: `Error: ${errorMessage}`, error: true, isStreaming: false }
+                    : msg
+            )
+        );
+         setIsLoading(false); // Ensure loading stops on error
+         setSuggestedTerms([]); // Clear suggestions on error
+    }
+    // Note: setIsLoading(false) is now handled inside the success and error paths of the stream handling
+  };
+
+  // Separate function to fetch suggestions
+  const fetchSuggestions = async (chatHistory: string[]) => {
+     try {
+          const searchTermSuggestions = await suggestSearchTerms({
+              chatHistory: chatHistory.slice(-5), // Limit history length
+          });
+
+          if (searchTermSuggestions && Array.isArray(searchTermSuggestions.suggestedSearchTerms)) {
                setSuggestedTerms(searchTermSuggestions.suggestedSearchTerms.slice(0, 5)); // Ensure limit and array type
-            } else {
+          } else {
               console.warn('Failed to fetch suggestions or received invalid format.');
               setSuggestedTerms([]);
-            }
-          } else {
-             setSuggestedTerms([]);
           }
-        } else {
-           setSuggestedTerms([]); // Clear suggestions if bot response was error-like
-        }
-      } else {
-        // Handle cases where the flow returns null (e.g., after retries fail)
-        setMessages(prevMessages => [
-          ...prevMessages,
-          {
-            id: `error-generate-${Date.now()}`,
-            text: 'Failed to generate response after retries. Please try again later.',
-            sender: 'bot',
-            error: true,
-          },
-        ]);
-         setSuggestedTerms([]); // Clear suggestions on generation error
+      } catch (suggestionError) {
+          console.error('Error fetching suggestions:', suggestionError);
+          setSuggestedTerms([]);
       }
-    } catch (error: any) {
-      console.error('Error generating text:', error);
-      setMessages(prevMessages => [
-        ...prevMessages,
-        {
-          id: `error-catch-${Date.now()}`,
-          text: `An unexpected error occurred: ${error.message || 'Unknown error'}`,
-          sender: 'bot',
-          error: true,
-        },
-      ]);
-      setSuggestedTerms([]); // Clear suggestions on catch error
-    } finally {
-      setIsLoading(false);
-    }
   };
+
 
 
   const handleInputChange = useCallback(
@@ -216,20 +248,13 @@ export default function Home() {
       if (text.trim().length > 3 && !isLoading) {
         try {
            const chatHistory = messages
-            .filter(m => !m.error) // Filter out errors
+            .filter(m => !m.error && !m.isStreaming) // Filter out errors and streaming messages
             .map(m => m.text);
           // Add current input to history for context
           const historyForSuggestions = [...chatHistory.slice(-4), text]; // Use recent history + current input
 
-          const searchTermSuggestions = await suggestSearchTerms({
-            chatHistory: historyForSuggestions,
-          });
+          fetchSuggestions(historyForSuggestions); // Call suggestion fetching function
 
-           if (searchTermSuggestions && Array.isArray(searchTermSuggestions.suggestedSearchTerms)) {
-            setSuggestedTerms(searchTermSuggestions.suggestedSearchTerms.slice(0, 5)); // Limit suggestions & check type
-          } else {
-            setSuggestedTerms([]);
-          }
         } catch (error: any) {
           // Don't log suggestion errors aggressively in console during typing
           // console.error('Error generating suggestions during input:', error);
@@ -239,7 +264,10 @@ export default function Home() {
         setSuggestedTerms([]); // Clear suggestions if input is short or loading
       }
     },
-    [messages, isLoading] // Add messages and isLoading as dependencies
+    // Omit messages from dependency array to avoid re-fetching suggestions on every stream update
+    // Only re-fetch when isLoading state changes (i.e., a new interaction starts/ends) or currentPrompt changes
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [isLoading, currentPrompt]
   );
 
   const handleSuggestionClick = (term: string) => {
@@ -332,10 +360,10 @@ export default function Home() {
       // --- Content ---
       y = margin + 25; // Adjust start Y after header content
 
-      for (const message of messages) {
-        // Skip error messages in the PDF notes
-        if (message.error) continue;
+      // Filter out streaming messages and errors for PDF export
+      const messagesToExport = messages.filter(m => !m.isStreaming && !m.error);
 
+      for (const message of messagesToExport) {
         // Clean text (minimal cleaning, keep structure)
         // Remove markdown formatting for simpler text representation
         const cleanText = message.text
@@ -423,11 +451,21 @@ export default function Home() {
 
 
   const exportChat = async (format: 'pdf' | 'png') => {
-    if (!chatContainerRef.current || messages.length === 0 || typeof window === 'undefined') {
-       console.warn('Chat container not found, no messages, or not in browser environment.');
+     // Filter out streaming messages before exporting
+     const messagesToExport = messages.filter(m => !m.isStreaming);
+    if (!chatContainerRef.current || messagesToExport.length === 0 || typeof window === 'undefined') {
+       console.warn('Chat container not found, no messages to export, or not in browser environment.');
       return;
     }
     setIsExporting(true);
+
+    // Temporarily render only non-streaming messages for capture
+    const originalMessages = [...messages];
+    setMessages(messagesToExport);
+
+    // Allow DOM to update before capturing
+    await new Promise(resolve => setTimeout(resolve, 100));
+
 
     const elementToCapture = chatContainerRef.current;
     // Temporarily increase height to capture everything, handle potential overflow issues
@@ -456,7 +494,7 @@ export default function Home() {
             scrollY: -window.scrollY, // Adjust scrollY to capture from the top of the element
             windowWidth: elementToCapture.scrollWidth,
             windowHeight: elementToCapture.scrollHeight, // Capture full scroll height
-            logging: true, // Enable logging for debugging
+            logging: false, // Disable logging unless debugging
             onclone: (clonedDoc) => {
               // Reapply styles within the cloned document if needed
               const clonedChatContainer = clonedDoc.querySelector('[data-chat-container]');
@@ -486,6 +524,9 @@ export default function Home() {
         elementToCapture.style.overflow = originalStyle.overflow;
         elementToCapture.style.height = originalStyle.height;
         elementToCapture.style.maxHeight = originalStyle.maxHeight;
+
+        // Restore original messages after capture
+        setMessages(originalMessages);
 
 
         const imgData = canvas.toDataURL('image/png');
@@ -533,12 +574,13 @@ export default function Home() {
         }
     } catch (error) {
         console.error("Error exporting chat:", error);
-        // Ensure original styles are restored even on error
+         // Restore original styles and messages even on error
         if(elementToCapture) { // Check if element still exists
             elementToCapture.style.overflow = originalStyle.overflow;
             elementToCapture.style.height = originalStyle.height;
             elementToCapture.style.maxHeight = originalStyle.maxHeight;
         }
+         setMessages(originalMessages); // Restore original messages
          alert(`Failed to export chat: ${error instanceof Error ? error.message : 'Unknown error'}`);
     } finally {
       setIsExporting(false);
@@ -573,7 +615,7 @@ export default function Home() {
         </h1>
         <DropdownMenu>
             <DropdownMenuTrigger asChild>
-            <Button variant="outline" size="icon" className="bg-primary/80 border-primary/60 hover:bg-primary/70 text-primary-foreground disabled:opacity-60" disabled={isLoading || isExporting || messages.length === 0}>
+            <Button variant="outline" size="icon" className="bg-primary/80 border-primary/60 hover:bg-primary/70 text-primary-foreground disabled:opacity-60" disabled={isLoading || isExporting || messages.filter(m => !m.isStreaming).length === 0}>
                 {isExporting ? <Loader2 className="h-4 w-4 animate-spin" /> : <Download className="h-4 w-4" />}
                 <span className="sr-only">Download Options</span>
             </Button>
@@ -581,7 +623,7 @@ export default function Home() {
             <DropdownMenuContent align="end" className="bg-popover border-border text-popover-foreground shadow-lg">
                  <DropdownMenuItem
                     onClick={() => exportChat('pdf')}
-                    disabled={isExporting}
+                    disabled={isExporting || messages.filter(m => !m.isStreaming).length === 0} // Disable if exporting or no non-streaming messages
                     className="hover:bg-accent/10 focus:bg-accent/10 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
                 >
                     <FileText className="mr-2 h-4 w-4" />
@@ -589,7 +631,7 @@ export default function Home() {
                 </DropdownMenuItem>
                 <DropdownMenuItem
                     onClick={() => exportChat('png')}
-                    disabled={isExporting}
+                    disabled={isExporting || messages.filter(m => !m.isStreaming).length === 0} // Disable if exporting or no non-streaming messages
                     className="hover:bg-accent/10 focus:bg-accent/10 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
                 >
                     <ImageIcon className="mr-2 h-4 w-4" />
@@ -598,7 +640,7 @@ export default function Home() {
                  {/* Submenu for Handwritten Notes */}
                  <DropdownMenuSub>
                     <DropdownMenuSubTrigger
-                        disabled={isExporting || messages.length === 0}
+                        disabled={isExporting || messages.filter(m => !m.isStreaming && !m.error).length === 0} // Disable if exporting or no valid messages
                         className="hover:bg-accent/10 focus:bg-accent/10 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
                     >
                         <NotebookPen className="mr-2 h-4 w-4" />
@@ -654,8 +696,16 @@ export default function Home() {
                         message.text
                       ) : message.error ? (
                          <span className='font-medium'>{message.text}</span> // Display error text directly, maybe emphasize
+                      ) : message.isStreaming ? (
+                         // Show streaming content with a blinking cursor/indicator
+                         <>
+                           <div className="prose prose-sm text-inherit max-w-none">
+                             {formatBotMessage(message.text)}
+                           </div>
+                           <span className="inline-block w-1.5 h-4 bg-accent animate-pulse ml-1"></span> {/* Blinking cursor */}
+                         </>
                       ) : (
-                         // Use a container for formatted bot message for consistent styling
+                         // Render finalized bot message
                          <div className="prose prose-sm text-inherit max-w-none">
                            {formatBotMessage(message.text)}
                          </div>
@@ -664,15 +714,7 @@ export default function Home() {
                     {message.sender === 'user' && userAvatar}
                   </div>
                 ))}
-                 {isLoading && (
-                  <div className="flex items-center space-x-3 justify-start animate-fade-in-left">
-                    {botAvatar}
-                    <div className="rounded-lg p-3 text-sm bg-secondary/70 text-secondary-foreground shadow-md animate-pulse flex items-center space-x-2">
-                       <Loader2 className="h-4 w-4 animate-spin text-accent" />
-                       <span>Thinking...</span>
-                    </div>
-                  </div>
-                )}
+                 {/* Removed the separate 'Thinking...' indicator as streaming provides immediate feedback */}
                  {/* Dummy div for reliable scrolling - give it a ref */}
                  <div ref={scrollDummyRef} className="h-1 w-1"></div>
               </div>
@@ -721,6 +763,16 @@ const animationStyles = `
   }
   .animate-fade-in-left { animation: fade-in-left 0.4s ease-out forwards; }
   .animate-fade-in-right { animation: fade-in-right 0.4s ease-out forwards; }
+
+   /* Blinking cursor animation */
+   @keyframes blink {
+    0%, 100% { opacity: 1; }
+    50% { opacity: 0; }
+   }
+   .animate-pulse { /* Reusing pulse for blink effect */
+     animation: blink 1s infinite;
+   }
+
 
   /* Prose adjustments within chat */
   .prose {
