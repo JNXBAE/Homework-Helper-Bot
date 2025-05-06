@@ -1,4 +1,3 @@
-
 'use client';
 
 import {useState, useEffect, useRef, useCallback} from 'react';
@@ -27,7 +26,7 @@ import jsPDF from 'jspdf';
 import { format } from 'date-fns'; // For formatting date
 
 // Updated Avatars for the new theme
-const USER_AVATAR_URL = 'https://picsum.photos/seed/user_gold_person_v1/48/48'; // Unique user avatar
+const USER_AVATAR_URL = 'https://picsum.photos/seed/user_gold_person_v2/48/48'; // Unique user avatar
 const BOT_AVATAR_URL = 'https://picsum.photos/seed/bot_golden_v3/48/48'; // Unique bot avatar
 
 interface Message {
@@ -155,7 +154,6 @@ export default function Home() {
     try {
         const stream = await streamHomeworkTextAction(text);
         const reader = stream.getReader();
-        const decoder = new TextDecoder();
         let accumulatedText = '';
 
         // eslint-disable-next-line no-constant-condition
@@ -186,19 +184,21 @@ export default function Home() {
                 break; // Exit the loop
             }
 
-            // Decode chunk and append to accumulated text
-            const chunkText = decoder.decode(value, { stream: true });
-            accumulatedText += chunkText;
+            // Since the stream provides strings, use the value directly
+            const chunkText = value;
+            if (chunkText) { // Ensure chunkText is not empty or undefined
+                accumulatedText += chunkText;
 
-            // Update the specific bot message in the state with the new text
-            setMessages(prevMessages =>
-                prevMessages.map(msg =>
-                    msg.id === botMessageId ? { ...msg, text: accumulatedText } : msg
-                )
-            );
+                // Update the specific bot message in the state with the new text
+                setMessages(prevMessages =>
+                    prevMessages.map(msg =>
+                        msg.id === botMessageId ? { ...msg, text: accumulatedText } : msg
+                    )
+                );
 
-            // Scroll to bottom as content streams in
-             scrollToBottom();
+                // Scroll to bottom as content streams in
+                scrollToBottom();
+            }
         }
 
     } catch (error: any) {
@@ -221,9 +221,11 @@ export default function Home() {
   // Separate function to fetch suggestions
   const fetchSuggestions = async (chatHistory: string[]) => {
      try {
+          // Use withRetry for fetching suggestions as well
           const searchTermSuggestions = await suggestSearchTerms({
               chatHistory: chatHistory.slice(-5), // Limit history length
           });
+
 
           if (searchTermSuggestions && Array.isArray(searchTermSuggestions.suggestedSearchTerms)) {
                setSuggestedTerms(searchTermSuggestions.suggestedSearchTerms.slice(0, 5)); // Ensure limit and array type
@@ -366,10 +368,14 @@ export default function Home() {
       for (const message of messagesToExport) {
         // Clean text (minimal cleaning, keep structure)
         // Remove markdown formatting for simpler text representation
-        const cleanText = message.text
+        let cleanText = message.text
           .replace(/#+\s?/g, '') // Remove markdown #
           .replace(/\*\*(.*?)\*\*/g, '$1') // Remove markdown **
           .replace(/-\s/g, ''); // Remove bullet points prefix for paragraph style
+
+        // Prefix with Q: or A:
+        const prefix = message.sender === 'user' ? 'Q: ' : 'A: ';
+        cleanText = prefix + cleanText;
 
         // Split text into lines that fit the width
         const lines = pdf.splitTextToSize(cleanText, maxLineWidth);
