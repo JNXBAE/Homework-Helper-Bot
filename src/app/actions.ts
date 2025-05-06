@@ -57,8 +57,8 @@ Prompt: {{{prompt}}}`;
 
      // Use ai.generateStream with manually constructed messages
      const {stream, response} = ai.generateStream({
-        // @ts-ignore - Ensure the model name from the prompt object is valid and passed correctly
-        model: ai.getModel(generateHomeworkTextPrompt.model!), // Get model from prompt definition
+        // Use the model name directly from the prompt definition
+        model: generateHomeworkTextPrompt.model,
         messages: messages, // Pass the constructed messages array
         config: generateHomeworkTextPrompt.config, // Get config from prompt definition
      });
@@ -143,3 +143,4 @@ Prompt: {{{prompt}}}`;
      }
   }
 }
+
